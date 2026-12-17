@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { chromium, type Browser, type BrowserContext, type Page, type Response } from 'playwright';
-import { BASE_VIEWPORT_WIDTH, VIEWPORTS, type CategoryId, type Rect, type ScreenshotInfo } from '../../../../shared/types.ts';
+import { BASE_VIEWPORT_WIDTH, VIEWPORTS, type CategoryId, type PerformanceMetrics, type Rect, type ScreenshotInfo } from '../../../../shared/types.ts';
 import { config } from '../../config.ts';
 import { EgressProxy } from '../security/egressProxy.ts';
 import { UrlPolicyCache } from '../security/urlPolicy.ts';
@@ -267,6 +267,8 @@ export class CollectorSession {
     // --- DOM 수집 (기준 해상도) ---
     onProgress(20, '렌더링 DOM 수집');
     await page.evaluate(inpageSource);
+    // 성능 지표는 스크롤로 지연 로딩을 깨우기 전에(첫 화면 기준) 측정한다
+    const perf = (await page.evaluate('window.__awi.collectPerformance()').catch(() => null)) as Omit<PerformanceMetrics, 'transferBytes'> | null;
     await page.evaluate('window.__awi.scrollThrough()').catch(() => undefined);
     await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => undefined);
     const dom = (await page.evaluate('window.__awi.collectDom()')) as DomFacts;
@@ -356,6 +358,8 @@ export class CollectorSession {
         loadTimedOut,
         rawHtmlBytes: rawHtml ? Buffer.byteLength(rawHtml) : 0,
         requestCount: entries.length,
+        // 전송량은 스크롤로 불러온 지연 로딩 리소스까지 포함한 전체 페이지 기준
+        performance: perf ? { ...perf, transferBytes: entries.reduce((n, e) => n + (e.bodySize && e.bodySize > 0 ? e.bodySize : 0), 0) } : undefined,
       },
       rawHtml,
       renderedHtml,

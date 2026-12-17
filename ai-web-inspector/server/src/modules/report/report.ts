@@ -1,10 +1,26 @@
 /** 검수 결과 보고서: JSON / CSV / 인쇄용 HTML */
-import { CATEGORIES, RULE_SOURCE_LABEL, STATUS_LABEL, type Inspection, type RuleResult } from '../../../../shared/types.ts';
+import { CATEGORIES, COMPARISON_CHANGE_LABEL, RULE_SOURCE_LABEL, STATUS_LABEL, type ComparisonResponse, type Inspection, type RuleResult } from '../../../../shared/types.ts';
 
 const categoryLabel = (id: string) => CATEGORIES.find((c) => c.id === id)?.label ?? id;
 
-export function toJson(inspection: Inspection): string {
-  return JSON.stringify(inspection, null, 2);
+/** comparison 을 주면 이전 검수와의 비교 결과를 함께 담는다 */
+export function toJson(inspection: Inspection, comparison: ComparisonResponse | null = null): string {
+  return JSON.stringify(comparison?.base ? { ...inspection, comparison } : inspection, null, 2);
+}
+
+function comparisonHtml(c: ComparisonResponse | null): string {
+  if (!c?.base) return '';
+  const st = (s: RuleResult['status'] | null, n: number) => (s ? `${STATUS_LABEL[s]}${n > 0 ? ` ${n}건` : ''}` : '없음');
+  const delta = c.scoreDelta === null ? '' : ` (${c.scoreDelta > 0 ? '+' : ''}${c.scoreDelta})`;
+  const rows = c.rules
+    .map(
+      (r) => `<tr><td>${esc(COMPARISON_CHANGE_LABEL[r.change])}</td><td>${esc(r.name)} <span class="meta">${esc(r.ruleId)}</span></td><td>${esc(st(r.before, r.beforeCount))} → ${esc(st(r.after, r.afterCount))}</td></tr>`,
+    )
+    .join('');
+  return `<h2>이전 검수와 비교 <small>${esc(new Date(c.base.createdAt).toLocaleString('ko-KR'))} 검수 대비</small></h2>
+<p>점수 ${esc(c.base.summary?.score ?? '-')} → ${esc(c.target.summary?.score ?? '-')}${esc(delta)} · 변화 없는 항목 ${c.unchangedCount}개</p>
+${c.notes.map((n) => `<p class="meta">※ ${esc(n)}</p>`).join('')}
+${rows ? `<table><tr><th>변화</th><th style="width:auto">항목</th><th>이전 → 이번</th></tr>${rows}</table>` : '<p class="meta">이전 검수와 결과가 같습니다.</p>'}`;
 }
 
 function csvCell(value: unknown): string {
@@ -61,7 +77,7 @@ function resultHtml(r: RuleResult): string {
   </section>`;
 }
 
-export function toHtml(inspection: Inspection): string {
+export function toHtml(inspection: Inspection, comparison: ComparisonResponse | null = null): string {
   const s = inspection.summary;
   const results = inspection.results ?? [];
   const issues = results.filter((r) => ['error', 'warning', 'info', 'manual'].includes(r.status));
@@ -107,6 +123,7 @@ export function toHtml(inspection: Inspection): string {
   <tr><th>검수 일시</th><td>${esc(new Date(inspection.createdAt).toLocaleString('ko-KR'))}</td></tr>
   <tr><th>검수 프로필</th><td>${esc(inspection.profileId)}</td></tr>
   <tr><th>검수 항목</th><td>${esc(inspection.categories.map(categoryLabel).join(', '))}</td></tr>
+  ${perfRow(inspection)}
 </table>
 ${
   s
@@ -117,7 +134,22 @@ ${
     : `<p>검수가 완료되지 않았습니다: ${esc(inspection.error ?? inspection.status)}</p>`
 }
 ${(inspection.notices ?? []).map((n) => `<p class="meta">※ ${esc(n)}</p>`).join('')}
+${comparisonHtml(comparison)}
 ${sections}
 </body>
 </html>`;
+}
+
+function perfRow(inspection: Inspection): string {
+  const m = inspection.page?.performance;
+  if (!m) return '';
+  const sec = (v: number) => `${(v / 1000).toFixed(2)}초`;
+  const parts = [
+    m.lcp !== null && `LCP ${sec(m.lcp)}`,
+    m.cls !== null && `CLS ${m.cls.toFixed(3)}`,
+    m.fcp !== null && `FCP ${sec(m.fcp)}`,
+    m.ttfb !== null && `TTFB ${sec(m.ttfb)}`,
+    `전송량 ${Math.round(m.transferBytes / 1024).toLocaleString()}KB`,
+  ].filter(Boolean);
+  return `<tr><th>로딩 성능</th><td>${esc(parts.join(' · '))} <span class="meta">(검수 서버 측정값)</span></td></tr>`;
 }

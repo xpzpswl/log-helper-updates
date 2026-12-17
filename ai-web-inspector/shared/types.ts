@@ -161,6 +161,25 @@ export interface PageInfo {
   loadTimedOut: boolean;
   rawHtmlBytes: number;
   requestCount: number;
+  /** 검수 서버에서 측정한 로딩 지표 (실험실 측정값. 실제 사용자 환경과 다를 수 있음) */
+  performance?: PerformanceMetrics;
+}
+
+export interface PerformanceMetrics {
+  /** 첫 바이트까지 (ms) */
+  ttfb: number | null;
+  /** First Contentful Paint (ms) */
+  fcp: number | null;
+  /** Largest Contentful Paint (ms) */
+  lcp: number | null;
+  /** LCP 요소의 selector */
+  lcpElement: string | null;
+  /** Cumulative Layout Shift (첫 화면 로딩 중) */
+  cls: number | null;
+  domContentLoaded: number | null;
+  load: number | null;
+  /** 응답 본문 크기 합계 (byte, 알 수 있는 요청만) */
+  transferBytes: number;
 }
 
 export interface ScreenshotInfo {
@@ -209,6 +228,20 @@ export interface MetaResponse {
   viewports: ViewportInfo[];
   profiles: ProfileInfo[];
   rules: RuleMeta[];
+  /** 불러오지 못한 사용자 정의 규칙(JSON) 오류. 서버 관리자 확인용 */
+  customRuleErrors: string[];
+}
+
+/** 여러 URL 한 번에 검수 */
+export interface StartBatchRequest {
+  urls: string[];
+  categories?: CategoryId[];
+  profileId?: string;
+}
+
+export interface StartBatchResponse {
+  /** 입력 순서대로. 접수되면 id, 거절되면 error */
+  items: { url: string; id?: string; error?: string }[];
 }
 
 export interface StartInspectionRequest {

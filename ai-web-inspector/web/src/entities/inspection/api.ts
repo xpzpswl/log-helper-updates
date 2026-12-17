@@ -1,4 +1,4 @@
-import type { ComparisonResponse, Inspection, InspectionListItem, MetaResponse, StartInspectionRequest } from '@contract';
+import type { ComparisonResponse, Inspection, InspectionListItem, MetaResponse, StartBatchRequest, StartBatchResponse, StartInspectionRequest } from '@contract';
 import { api, ApiError } from '@/shared/api/client';
 import { DEMO } from '@/shared/config';
 
@@ -15,13 +15,18 @@ export const inspectionApi = DEMO
       meta: () => demoJson<MetaResponse>('meta.json'),
       list: () => demoJson<InspectionListItem[]>('inspections.json'),
       get: (id: string) => demoJson<Inspection>(`inspections/${encodeURIComponent(id)}.json`),
-      // 데모 데이터에는 비교 결과가 없다 (null 이면 화면에서 비교 영역을 숨긴다)
-      compare: (_id: string, _baseId?: string): Promise<ComparisonResponse | null> => Promise.resolve(null),
+      // 데모에는 미리 저장한 자동 비교 결과만 있다 (없으면 null → 화면에서 비교 영역을 숨긴다)
+      compare: (id: string, baseId?: string): Promise<ComparisonResponse | null> =>
+        demoJson<ComparisonResponse>(`compare/${encodeURIComponent(id)}.json`).then(
+          (c) => (baseId && c.base?.id !== baseId ? null : c),
+          () => null,
+        ),
       start: (_body: StartInspectionRequest): Promise<Inspection> => demoOnly(),
+      startBatch: (_body: StartBatchRequest): Promise<StartBatchResponse> => demoOnly(),
       cancel: (_id: string): Promise<{ cancelled: boolean }> => demoOnly(),
       remove: (_id: string): Promise<void> => demoOnly(),
       screenshotUrl: (id: string, width: number) => `demo/shots/${encodeURIComponent(id)}/${width}.jpg`,
-      reportUrl: (id: string, format: 'json' | 'csv' | 'html', _download = true) => `demo/reports/${encodeURIComponent(id)}.${format}`,
+      reportUrl: (id: string, format: 'json' | 'csv' | 'html', _download = true, _baseId?: string | null) => `demo/reports/${encodeURIComponent(id)}.${format}`,
     }
   : {
       meta: () => api<MetaResponse>('/meta'),
@@ -30,8 +35,15 @@ export const inspectionApi = DEMO
       compare: (id: string, baseId?: string): Promise<ComparisonResponse | null> =>
         api<ComparisonResponse>(`/inspections/${id}/compare${baseId ? `?base=${encodeURIComponent(baseId)}` : ''}`),
       start: (body: StartInspectionRequest) => api<Inspection>('/inspections', { method: 'POST', body: JSON.stringify(body) }),
+      startBatch: (body: StartBatchRequest) => api<StartBatchResponse>('/inspections/batch', { method: 'POST', body: JSON.stringify(body) }),
       cancel: (id: string) => api<{ cancelled: boolean }>(`/inspections/${id}/cancel`, { method: 'POST' }),
       remove: (id: string) => api<void>(`/inspections/${id}`, { method: 'DELETE' }),
       screenshotUrl: (id: string, width: number) => `/api/inspections/${id}/screenshots/${width}`,
-      reportUrl: (id: string, format: 'json' | 'csv' | 'html', download = true) => `/api/inspections/${id}/report.${format}${download ? '' : '?download=0'}`,
+      reportUrl: (id: string, format: 'json' | 'csv' | 'html', download = true, baseId?: string | null) => {
+        const q = new URLSearchParams();
+        if (!download) q.set('download', '0');
+        if (baseId) q.set('base', baseId);
+        const qs = q.toString();
+        return `/api/inspections/${id}/report.${format}${qs ? `?${qs}` : ''}`;
+      },
     };

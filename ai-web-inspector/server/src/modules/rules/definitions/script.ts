@@ -350,4 +350,54 @@ const tlsCertificate = defineRule(
   },
 );
 
-export const scriptRules: Rule[] = [tlsCertificate, consoleError, consoleWarning, runtimeError, assetFailed, apiError, requestFailed, redirects, loadTimeout, blockedByPolicy, blockedByEnvironment];
+const performanceRule = defineRule(
+  {
+    ruleId: 'script/performance',
+    category: 'script',
+    name: '페이지 로딩 성능',
+    description:
+      '첫 화면 로딩 지표(LCP, CLS, FCP, TTFB)와 전체 전송량을 Core Web Vitals 의 "좋음" 기준과 비교합니다. 검수 서버의 브라우저(데스크톱 1280px, 네트워크·CPU 제한 없음)에서 한 번 측정한 실험실 값이라 실제 사용자, 특히 모바일 환경보다 좋게 나오는 경향이 있습니다.',
+    severity: 'warning',
+    enabled: true,
+    source: 'network',
+    appliesTo: '기준 해상도(1280px)에서 스크롤하기 전 첫 화면 로딩',
+    exceptions:
+      '기준: LCP 2.5초, CLS 0.1, FCP 1.8초, TTFB 0.8초 이하가 "좋음"(web.dev). 전송량 기준은 프로필 옵션 maxPageKb(기본 4000KB). 지표를 측정하지 못한 항목은 판정하지 않습니다.',
+    guide: {
+      summary: 'LCP 요소(주로 첫 화면 대표 이미지)를 우선 로드하고, 이미지·폰트 크기를 지정해 레이아웃 이동을 막고, 서버 응답과 큰 리소스를 줄입니다.',
+      before: '<img src="hero.jpg" loading="lazy">',
+      after: '<img src="hero.webp" width="1200" height="600" fetchpriority="high" alt="…">',
+    },
+    references: ['web.dev — Core Web Vitals (LCP, CLS, INP)', 'web.dev — First Contentful Paint, Time to First Byte'],
+  },
+  (ctx) => {
+    const m = ctx.snapshot.page.performance;
+    if (!m) return skipped('성능 지표를 측정하지 못했습니다.');
+    const maxPageKb = Number(ctx.options.maxPageKb ?? 4000);
+    const sec = (ms: number) => `${(ms / 1000).toFixed(2)}초`;
+    const out: Occurrence[] = [];
+    const check = (value: number | null, good: number, poor: number, label: string, fmt: (v: number) => string, extra: Partial<Occurrence> = {}) => {
+      if (value === null || value <= good) return;
+      out.push({ ...extra, message: `${label} ${fmt(value)} — ${value > poor ? '나쁨' : '개선 필요'} (좋음: ${fmt(good)} 이하)` });
+    };
+    check(m.lcp, 2500, 4000, 'LCP(가장 큰 콘텐츠 표시)', sec, m.lcpElement ? { selector: m.lcpElement } : {});
+    check(m.cls, 0.1, 0.25, 'CLS(누적 레이아웃 이동)', (v) => v.toFixed(3));
+    check(m.fcp, 1800, 3000, 'FCP(첫 콘텐츠 표시)', sec);
+    check(m.ttfb, 800, 1800, 'TTFB(첫 바이트)', sec);
+    const kb = Math.round(m.transferBytes / 1024);
+    if (kb > maxPageKb) out.push({ message: `전체 전송량 ${kb.toLocaleString()}KB (기준 ${maxPageKb.toLocaleString()}KB 이하)` });
+    const summary = [
+      m.lcp !== null && `LCP ${sec(m.lcp)}`,
+      m.cls !== null && `CLS ${m.cls.toFixed(3)}`,
+      m.fcp !== null && `FCP ${sec(m.fcp)}`,
+      m.ttfb !== null && `TTFB ${sec(m.ttfb)}`,
+      `전송량 ${kb.toLocaleString()}KB`,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    if (out.length === 0) return pass(`${summary} (검수 서버 측정값)`);
+    return found(out, `${summary} (검수 서버 측정값). 실제 사용자 환경에서는 더 느릴 수 있습니다.`);
+  },
+);
+
+export const scriptRules: Rule[] = [tlsCertificate, performanceRule, consoleError, consoleWarning, runtimeError, assetFailed, apiError, requestFailed, redirects, loadTimeout, blockedByPolicy, blockedByEnvironment];

@@ -15,7 +15,7 @@ process.env.AWI_ALLOW_PRIVATE_HOSTS = `127.0.0.1:${PORT}`;
 
 const { startFixturesServer } = await import('../src/fixtures-server.ts');
 const service = await import('../src/modules/inspection/service.ts');
-const { toCsv, toHtml } = await import('../src/modules/report/report.ts');
+const { toCsv, toHtml, toJson } = await import('../src/modules/report/report.ts');
 const { screenshotDir } = await import('../src/modules/storage/db.ts');
 
 const base = `http://127.0.0.1:${PORT}`;
@@ -49,6 +49,8 @@ test('정상 페이지: 오류·주의·권장 없이 통과한다 (오탐 없�
   const issues = i.results!.filter((r) => ['error', 'warning', 'info'].includes(r.status));
   assert.deepEqual(issues.map((r) => `${r.ruleId}: ${r.occurrences[0]?.message ?? r.cause}`), []);
   assert.equal(i.summary!.score, 100);
+  assert.equal(byId(i, 'script/performance').status, 'pass');
+  assert.ok(i.page!.performance!.lcp !== null, 'LCP 를 측정해야 한다');
   // 수동 확인은 "항상 수동"인 키보드 항목뿐이어야 한다 (캐러셀·말줄임·숨김 모달이 의심 항목으로 잡히면 안 됨)
   assert.deepEqual(i.results!.filter((r) => r.status === 'manual').map((r) => r.ruleId), ['a11y/manual-keyboard-focus']);
   assert.equal(i.screenshots!.length, 6);
@@ -99,6 +101,7 @@ test('오류 페이지: 심어 둔 문제를 카테고리별로 검출한다', a
     'script/asset-load-failed': 'error',
     'script/api-error': 'error',
     'script/blocked-by-policy': 'info',
+    'script/performance': 'warning',
     'seo/title': 'error',
     'seo/meta-description': 'warning',
     'seo/open-graph': 'info',
@@ -138,6 +141,12 @@ test('오류 페이지: 심어 둔 문제를 카테고리별로 검출한다', a
   // 상위 프록시를 쓰지 않으므로 실행 환경 차단은 없고, HTTP 페이지라 인증서 검사는 해당 없음
   assert.equal(byId(i, 'script/blocked-by-environment').status, 'pass');
   assert.equal(byId(i, 'script/tls-certificate').status, 'skipped');
+
+  // 성능: 늦게 끼워 넣은 배너로 생긴 레이아웃 이동(CLS)을 측정한다
+  const perf = i.page!.performance!;
+  assert.ok(perf.cls! > 0.1, `CLS=${perf.cls}`);
+  assert.ok(perf.fcp !== null && perf.ttfb !== null && perf.transferBytes > 0);
+  assert.ok(byId(i, 'script/performance').occurrences.some((o) => /CLS/.test(o.message!)));
 
   // 내부망 주소 요청은 차단되어야 한다
   assert.ok(byId(i, 'script/blocked-by-policy').occurrences.some((o) => o.url!.includes('169.254.169.254')));
@@ -205,10 +214,33 @@ test('이전 검수와 비교: 같은 주소의 이전 결과를 찾아 비교�
   assert.equal(cmp.scoreDelta, 0);
   assert.deepEqual(cmp.rules, [], '같은 페이지를 다시 검수하면 변화가 없어야 한다');
   assert.ok(cmp.unchangedCount > 0);
+  // 보고서에 비교 결과를 담는다
+  assert.ok(toHtml(second, cmp).includes('이전 검수와 비교'));
+  assert.equal(JSON.parse(toJson(second, cmp)).comparison.base.id, first.id);
+  assert.ok(!toHtml(second, null).includes('이전 검수와 비교'));
   // 첫 검수는 그보다 이전 기록이 없다 (다른 테스트의 /good/ 검수는 더 먼저일 수 있으므로 다른 주소로 확인)
   const other = await inspect(`${base}/good/sub.html`, { categories: ['seo'] });
   assert.equal(service.getComparison(other.id)!.base, null);
   assert.throws(() => service.getComparison(second.id, other.id), service.RequestError);
+});
+
+test('여러 URL 한 번에: 중복을 합치고, 거절된 URL 이 있어도 나머지는 검수한다', async () => {
+  const r = await service.startBatch({ urls: [`${base}/good/?b=1`, ` ${base}/good/?b=1 `, 'http://localhost:9/', `${base}/bad/sub.html`], categories: ['seo'] });
+  assert.equal(r.items.length, 3);
+  assert.ok(r.items[0].id && r.items[2].id);
+  assert.ok(r.items[1].error && !r.items[1].id, '로컬 주소는 거절');
+  for (const it of [r.items[0], r.items[2]]) {
+    for (;;) {
+      const i = service.getInspection(it.id!)!;
+      if (i.status !== 'queued' && i.status !== 'running') {
+        assert.equal(i.status, 'completed', i.error);
+        break;
+      }
+      await new Promise((res) => setTimeout(res, 200));
+    }
+  }
+  await assert.rejects(service.startBatch({ urls: [] }), service.RequestError);
+  await assert.rejects(service.startBatch({ urls: Array.from({ length: 11 }, (_, k) => `${base}/good/?n=${k}`) }), /최대/);
 });
 
 test('HTML 이 아닌 응답은 검수하지 않는다', async () => {

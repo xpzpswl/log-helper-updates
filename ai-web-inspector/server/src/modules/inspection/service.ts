@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import { compareInspections, listItem } from './compare.ts';
-import { CATEGORIES, type ComparisonResponse, type CategoryId, type Inspection, type InspectionListItem } from '../../../../shared/types.ts';
+import { CATEGORIES, type ComparisonResponse, type StartBatchResponse, type CategoryId, type Inspection, type InspectionListItem } from '../../../../shared/types.ts';
 import { config } from '../../config.ts';
 import { checkLinks, selectLinkTargets } from '../collector/linkChecker.ts';
 import { CollectorSession, InspectionAbortedError, PageLoadError } from '../collector/session.ts';
@@ -73,6 +73,33 @@ export async function startInspection(input: { url?: unknown; categories?: unkno
   inspectionRepo.save(inspection);
   pump();
   return inspection;
+}
+
+/** 한 번에 받을 수 있는 URL 수 (대기열 한도와 같다) */
+export const MAX_BATCH = () => config.maxQueued;
+
+/**
+ * 여러 URL 을 한 번에 접수한다. 각 URL 은 단건 검수와 같은 검증을 거치며,
+ * 일부가 거절되어도 나머지는 접수한다 (대기열이 차면 그 뒤 URL 은 거절).
+ */
+export async function startBatch(input: { urls?: unknown; categories?: unknown; profileId?: unknown }): Promise<StartBatchResponse> {
+  if (!Array.isArray(input.urls) || input.urls.length === 0 || input.urls.some((u) => typeof u !== 'string')) {
+    throw new RequestError('urls 는 URL 문자열 배열이어야 합니다.');
+  }
+  const urls = [...new Set((input.urls as string[]).map((u) => u.trim()).filter(Boolean))];
+  if (urls.length === 0) throw new RequestError('검수할 URL 을 입력해 주세요.');
+  if (urls.length > MAX_BATCH()) throw new RequestError(`한 번에 최대 ${MAX_BATCH()}개까지 검수할 수 있습니다.`);
+  const items: StartBatchResponse['items'] = [];
+  for (const url of urls) {
+    try {
+      const i = await startInspection({ url, categories: input.categories, profileId: input.profileId });
+      items.push({ url, id: i.id });
+    } catch (err) {
+      if (!(err instanceof RequestError)) throw err;
+      items.push({ url, error: err.message });
+    }
+  }
+  return { items };
 }
 
 function pump(): void {

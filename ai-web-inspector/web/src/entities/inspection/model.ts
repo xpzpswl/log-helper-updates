@@ -19,6 +19,13 @@ export function useHistory() {
     inspectionApi.list().then(setItems, () => undefined);
   }, []);
   useEffect(refresh, [refresh]);
+  // 여러 URL 검수처럼 선택하지 않은 검수가 진행 중이면 목록을 주기적으로 갱신한다
+  const anyActive = items.some((i) => isActive(i.status));
+  useEffect(() => {
+    if (!anyActive) return;
+    const t = setInterval(refresh, 2000);
+    return () => clearInterval(t);
+  }, [anyActive, refresh]);
   return { items, refresh };
 }
 

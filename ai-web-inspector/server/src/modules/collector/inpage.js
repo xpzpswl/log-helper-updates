@@ -370,6 +370,56 @@
     };
   }
 
+  /**
+   * 브라우저 성능 API 로 측정한 로딩 지표 (스크롤 전, 첫 화면 기준).
+   * LCP·CLS 는 PerformanceObserver 의 buffered 항목을 읽는다.
+   */
+  async function collectPerformance() {
+    const nav = performance.getEntriesByType('navigation')[0];
+    const paint = performance.getEntriesByType('paint').find((e) => e.name === 'first-contentful-paint');
+    const observe = (type) =>
+      new Promise((resolve) => {
+        const out = [];
+        try {
+          const po = new PerformanceObserver((list) => out.push(...list.getEntries()));
+          po.observe({ type, buffered: true });
+          setTimeout(() => {
+            out.push(...po.takeRecords());
+            po.disconnect();
+            resolve(out);
+          }, 150);
+        } catch (e) {
+          resolve(null); // 지원하지 않는 브라우저
+        }
+      });
+    const [lcpEntries, shifts] = await Promise.all([observe('largest-contentful-paint'), observe('layout-shift')]);
+    const lcp = lcpEntries && lcpEntries.length ? lcpEntries[lcpEntries.length - 1] : null;
+    // CLS: 1초 간격·최대 5초 세션 창 중 가장 큰 합 (사용자 입력 직후 이동 제외)
+    let cls = null;
+    if (shifts) {
+      cls = 0;
+      let win = 0, first = 0, last = 0;
+      for (const s of shifts) {
+        if (s.hadRecentInput) continue;
+        if (win > 0 && (s.startTime - last > 1000 || s.startTime - first > 5000)) win = 0;
+        if (win === 0) first = s.startTime;
+        win += s.value;
+        last = s.startTime;
+        cls = Math.max(cls, win);
+      }
+    }
+    const round = (v) => (v === null || v === undefined || !isFinite(v) ? null : Math.round(v));
+    return {
+      ttfb: nav ? round(nav.responseStart - nav.startTime) : null,
+      fcp: paint ? round(paint.startTime) : null,
+      lcp: lcp ? round(lcp.startTime) : null,
+      lcpElement: lcp && lcp.element ? selectorOf(lcp.element) : null,
+      cls: cls === null ? null : Math.round(cls * 1000) / 1000,
+      domContentLoaded: nav ? round(nav.domContentLoadedEventEnd - nav.startTime) : null,
+      load: nav && nav.loadEventEnd > 0 ? round(nav.loadEventEnd - nav.startTime) : null,
+    };
+  }
+
   /** 지연 로딩 콘텐츠를 불러오기 위해 페이지를 끝까지 스크롤했다가 되돌린다 */
   async function scrollThrough() {
     const root = document.scrollingElement || document.documentElement;
@@ -400,5 +450,5 @@
     return out;
   }
 
-  window.__awi = { collectDom, collectViewport, scrollThrough, locate };
+  window.__awi = { collectDom, collectViewport, collectPerformance, scrollThrough, locate };
 })();

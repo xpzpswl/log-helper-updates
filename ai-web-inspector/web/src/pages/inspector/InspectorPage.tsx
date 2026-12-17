@@ -21,6 +21,9 @@ export function InspectorPage() {
   const { inspection, error } = useInspection(selectedId, history.refresh);
   const [preset, setPreset] = useState<{ url: string; categories: CategoryId[]; profileId: string; nonce: number } | null>(null);
   const [highlight, setHighlight] = useState<Highlight | null>(null);
+  /** 비교 대상으로 고른 이전 검수 (null 이면 서버가 자동 선택). 보고서 다운로드에도 쓴다 */
+  const [compareBaseId, setCompareBaseId] = useState<string | null>(null);
+  useEffect(() => setCompareBaseId(null), [selectedId]);
   const [notice, setNotice] = useState<string | null>(null);
 
   // 데모: 처음 열면 가장 최근 검수 결과를 바로 보여 준다
@@ -37,6 +40,24 @@ export function InspectorPage() {
       setHighlight(null);
       setSelectedId(created.id);
       history.refresh();
+    },
+    [history],
+  );
+
+  const startBatch = useCallback(
+    async (input: { urls: string[]; categories: CategoryId[]; profileId: string }) => {
+      const { items } = await inspectionApi.startBatch(input);
+      const accepted = items.filter((i) => i.id);
+      const rejected = items.filter((i) => i.error);
+      if (accepted[0]) {
+        setHighlight(null);
+        setSelectedId(accepted[0].id!);
+      }
+      history.refresh();
+      setNotice(
+        `${accepted.length}개 URL 검수를 접수했습니다. 진행 상황은 검수 이력에서 확인하세요.` +
+          (rejected.length > 0 ? ` 접수하지 못한 URL ${rejected.length}개: ${rejected.map((r) => `${r.url} (${r.error})`).join(', ')}` : ''),
+      );
     },
     [history],
   );
@@ -68,6 +89,17 @@ export function InspectorPage() {
     document.getElementById('screenshots')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  /** 비교 화면의 '새로 발견' 항목 → 이번 검수 결과의 같은 항목으로 하이라이트 */
+  const locateFromComparison = (ruleId: string, o: Occurrence) => {
+    const r = results.find((x) => x.ruleId === ruleId);
+    const match = r?.occurrences.find((x) => x.selector === o.selector && x.url === o.url);
+    if (r && match) return locate(match, r);
+    if (r) {
+      setHighlight({ key: `cmp:${ruleId}:${o.selector ?? ''}`, label: `${r.name} — ${o.selector ?? o.message ?? ''}`, status: r.status, rects: o.rects ?? {} });
+      document.getElementById('screenshots')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-300 bg-white">
@@ -93,8 +125,19 @@ export function InspectorPage() {
               {metaError}
             </p>
           )}
-          {meta && <InspectionForm meta={meta} current={inspection} preset={preset} onStart={start} onCancel={cancel} />}
+          {meta && <InspectionForm meta={meta} current={inspection} preset={preset} onStart={start} onStartBatch={startBatch} onCancel={cancel} />}
 
+          {meta && meta.customRuleErrors?.length > 0 && (
+            <details className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <summary className="cursor-pointer font-semibold">사용자 정의 규칙 {meta.customRuleErrors.length}건을 불러오지 못했습니다 (나머지 규칙으로 검수합니다)</summary>
+              <ul className="mt-1 ml-4 list-disc text-xs">
+                {meta.customRuleErrors.map((e) => (
+                  <li key={e} className="break-all">{e}</li>
+                ))}
+              </ul>
+              <p className="mt-1 text-xs">규칙 파일을 고친 뒤 서버를 다시 시작하세요. 형식은 docs/RULES.md 의 "선언형 사용자 정의 규칙"을 참고하세요.</p>
+            </details>
+          )}
           {notice && (
             <p role="alert" className="flex items-start gap-3 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <span className="flex-1">{notice}</span>
@@ -138,8 +181,8 @@ export function InspectorPage() {
 
           {inspection?.status === 'completed' && meta && (
             <>
-              <SummaryPanel inspection={inspection} onPickStatus={filter.setOnlyStatus} />
-              <ComparisonPanel inspection={inspection} />
+              <SummaryPanel inspection={inspection} onPickStatus={filter.setOnlyStatus} compareBaseId={compareBaseId} />
+              <ComparisonPanel inspection={inspection} baseId={compareBaseId} onBaseChange={setCompareBaseId} onLocate={locateFromComparison} />
               <Card title="상세 검수 결과">
                 <ResultFilter
                   results={results}

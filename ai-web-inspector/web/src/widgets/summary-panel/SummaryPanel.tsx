@@ -24,14 +24,23 @@ function Stat({ label, value, status, onClick }: { label: string; value: string 
   );
 }
 
-export function SummaryPanel({ inspection, onPickStatus }: { inspection: Inspection; onPickStatus: (s: ResultStatus) => void }) {
+export function SummaryPanel({
+  inspection,
+  onPickStatus,
+  compareBaseId = null,
+}: {
+  inspection: Inspection;
+  onPickStatus: (s: ResultStatus) => void;
+  /** 비교 화면에서 고른 비교 대상 (보고서에 반영) */
+  compareBaseId?: string | null;
+}) {
   const s = inspection.summary;
   const page = inspection.page;
   if (!s || !page) return null;
   const scoreTone = s.score === null ? 'text-slate-600' : s.score >= 90 ? 'text-green-700' : s.score >= 70 ? 'text-amber-800' : 'text-red-700';
 
   return (
-    <Card title="검수 요약" actions={<ExportButtons id={inspection.id} />}>
+    <Card title="검수 요약" actions={<ExportButtons id={inspection.id} baseId={compareBaseId} />}>
       <div className="flex flex-col gap-3 p-4 sm:flex-row">
         <div className="flex shrink-0 flex-row items-baseline justify-center gap-2 rounded border border-slate-200 px-3 py-3 sm:w-36 sm:flex-col sm:items-center">
           <span className="text-xs font-medium text-slate-600">종합 검수 점수</span>
@@ -62,6 +71,23 @@ export function SummaryPanel({ inspection, onPickStatus }: { inspection: Inspect
           {page.loadTimedOut && ' (타임아웃)'} · 요청 {page.requestCount}건 · 원본 HTML {(page.rawHtmlBytes / 1024).toFixed(1)}KB
           {page.redirects.length > 0 && ` · 리다이렉트 ${page.redirects.length}회`}
         </dd>
+        {page.performance && (
+          <>
+            <dt className="font-semibold text-slate-600">로딩 성능</dt>
+            <dd className="text-slate-900">
+              {[
+                page.performance.lcp !== null && `LCP ${formatDuration(page.performance.lcp)}`,
+                page.performance.cls !== null && `CLS ${page.performance.cls.toFixed(3)}`,
+                page.performance.fcp !== null && `FCP ${formatDuration(page.performance.fcp)}`,
+                page.performance.ttfb !== null && `TTFB ${formatDuration(page.performance.ttfb)}`,
+                `전송량 ${Math.round(page.performance.transferBytes / 1024).toLocaleString()}KB`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              <span className="block text-slate-500">검수 서버에서 한 번 측정한 값이라 실제 사용자 환경과 다를 수 있습니다.</span>
+            </dd>
+          </>
+        )}
       </dl>
       <p className="border-t border-slate-200 px-4 py-2 text-xs text-slate-600">
         점수 = 판정된 항목(통과·주의·오류) 중 통과 비율 (주의는 0.5점). 권장·수동 확인·해당 없음 항목은 점수에 포함하지 않습니다.

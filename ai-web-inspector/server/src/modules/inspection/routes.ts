@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Router, type Request, type Response } from 'express';
-import { CATEGORIES, VIEWPORTS, type MetaResponse } from '../../../../shared/types.ts';
+import { CATEGORIES, VIEWPORTS, type ComparisonResponse, type MetaResponse } from '../../../../shared/types.ts';
 import { toCsv, toHtml, toJson } from '../report/report.ts';
 import { listProfiles } from '../rules/profiles.ts';
-import { allRules } from '../rules/registry.ts';
+import { allRules, customRuleErrors } from '../rules/registry.ts';
 import { screenshotDir } from '../storage/db.ts';
-import { cancelInspection, deleteInspection, getComparison, getInspection, listInspections, RequestError, startInspection } from './service.ts';
+import { cancelInspection, deleteInspection, getComparison, getInspection, startBatch, listInspections, RequestError, startInspection } from './service.ts';
 
 export const apiRouter = Router();
 const ID = /^[0-9a-f-]{36}$/;
@@ -19,7 +19,13 @@ function withInspection(req: Request, res: Response) {
 }
 
 apiRouter.get('/meta', (_req, res) => {
-  const meta: MetaResponse = { categories: CATEGORIES, viewports: VIEWPORTS, profiles: listProfiles(), rules: allRules.map((r) => r.meta) };
+  const meta: MetaResponse = {
+    categories: CATEGORIES,
+    viewports: VIEWPORTS,
+    profiles: listProfiles(),
+    rules: allRules.map((r) => r.meta),
+    customRuleErrors,
+  };
   res.json(meta);
 });
 
@@ -30,6 +36,10 @@ apiRouter.get('/inspections', (_req, res) => {
 apiRouter.post('/inspections', async (req, res) => {
   const inspection = await startInspection(req.body ?? {});
   res.status(202).json(inspection);
+});
+
+apiRouter.post('/inspections/batch', async (req, res) => {
+  res.status(202).json(await startBatch(req.body ?? {}));
 });
 
 apiRouter.get('/inspections/:id', (req, res) => {
@@ -74,9 +84,19 @@ apiRouter.get('/inspections/:id/report.:format', (req, res) => {
   if (!inspection) return;
   const name = `inspection-${inspection.createdAt.slice(0, 19).replace(/[:T]/g, '-')}`;
   const download = req.query.download !== '0';
+  // 같은 주소의 이전 검수가 있으면 비교 결과를 함께 담는다 (?base=<id> 로 비교 대상 지정)
+  const baseId = typeof req.query.base === 'string' && ID.test(req.query.base) ? req.query.base : undefined;
+  let comparison: ComparisonResponse | null = null;
+  if (inspection.status === 'completed') {
+    try {
+      comparison = getComparison(inspection.id, baseId);
+    } catch {
+      comparison = null;
+    }
+  }
   switch (req.params.format) {
     case 'json':
-      res.set('Content-Disposition', `attachment; filename="${name}.json"`).type('application/json').send(toJson(inspection));
+      res.set('Content-Disposition', `attachment; filename="${name}.json"`).type('application/json').send(toJson(inspection, comparison));
       break;
     case 'csv':
       res.set('Content-Disposition', `attachment; filename="${name}.csv"`).type('text/csv; charset=utf-8').send(toCsv(inspection));
@@ -85,7 +105,7 @@ apiRouter.get('/inspections/:id/report.:format', (req, res) => {
       // 보고서에는 검수 대상에서 가져온 문자열이 들어가므로 스크립트 실행을 막는다
       res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
       if (download) res.set('Content-Disposition', `attachment; filename="${name}.html"`);
-      res.type('html').send(toHtml(inspection));
+      res.type('html').send(toHtml(inspection, comparison));
       break;
     default:
       res.status(404).json({ error: '지원하지 않는 보고서 형식입니다.' });

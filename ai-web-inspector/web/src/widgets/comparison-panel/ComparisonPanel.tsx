@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { COMPARISON_CHANGE_LABEL, STATUS_LABEL, type ComparisonChange, type Inspection, type Occurrence, type RuleComparison } from '@contract';
 import { useComparison } from '@/entities/inspection/model';
 import { cx, formatDateTime, shortUrl } from '@/shared/lib/format';
@@ -13,16 +13,21 @@ const CHANGE_STYLE: Record<ComparisonChange, string> = {
 };
 const CHANGES: ComparisonChange[] = ['new', 'worse', 'changed', 'better', 'resolved'];
 
-function OccurrenceLine({ o }: { o: Occurrence }) {
+function OccurrenceLine({ o, onLocate }: { o: Occurrence; onLocate?: () => void }) {
   return (
     <li className="break-all">
       {o.message && <span className="text-slate-800">{o.message}</span>}
       {(o.selector || o.url) && <code className="ml-1 text-[11px] text-slate-500">{o.selector ?? shortUrl(o.url!, 80)}</code>}
+      {onLocate && (
+        <button type="button" onClick={onLocate} className="ml-2 rounded border border-slate-300 bg-white px-1.5 text-[11px] font-medium text-slate-800 hover:bg-slate-50">
+          위치 보기
+        </button>
+      )}
     </li>
   );
 }
 
-function RuleRow({ r }: { r: RuleComparison }) {
+function RuleRow({ r, onLocate }: { r: RuleComparison; onLocate: (ruleId: string, o: Occurrence) => void }) {
   const [open, setOpen] = useState(false);
   const status = (s: RuleComparison['before'], n: number) => (s ? `${STATUS_LABEL[s]}${n > 0 ? ` ${n}건` : ''}` : '없음');
   const hasDetail = r.added.length > 0 || r.removed.length > 0;
@@ -46,7 +51,7 @@ function RuleRow({ r }: { r: RuleComparison }) {
           {r.added.length > 0 && (
             <div>
               <p className="font-semibold text-red-800">이번에 새로 발견 ({r.added.length}{r.added.length >= 20 ? '+' : ''})</p>
-              <ul className="ml-4 list-disc space-y-0.5">{r.added.map((o, i) => <OccurrenceLine key={i} o={o} />)}</ul>
+              <ul className="ml-4 list-disc space-y-0.5">{r.added.map((o, i) => <OccurrenceLine key={i} o={o} onLocate={o.rects && Object.keys(o.rects).length > 0 ? () => onLocate(r.ruleId, o) : undefined} />)}</ul>
             </div>
           )}
           {r.removed.length > 0 && (
@@ -61,9 +66,19 @@ function RuleRow({ r }: { r: RuleComparison }) {
   );
 }
 
-export function ComparisonPanel({ inspection }: { inspection: Inspection }) {
-  const [baseId, setBaseId] = useState<string | null>(null);
-  useEffect(() => setBaseId(null), [inspection.id]);
+/** baseId 가 null 이면 서버가 이전 검수를 자동으로 고른다. 선택 상태는 보고서와 공유하려고 페이지가 가진다 */
+export function ComparisonPanel({
+  inspection,
+  baseId,
+  onBaseChange,
+  onLocate,
+}: {
+  inspection: Inspection;
+  baseId: string | null;
+  onBaseChange: (id: string | null) => void;
+  /** 새로 발견된 항목의 위치를 스크린샷에서 보기 */
+  onLocate: (ruleId: string, occurrence: Occurrence) => void;
+}) {
   const { data, error } = useComparison(inspection, baseId);
 
   if (inspection.status !== 'completed') return null;
@@ -87,7 +102,7 @@ export function ComparisonPanel({ inspection }: { inspection: Inspection }) {
           <select
             className="max-w-56 rounded border border-slate-300 bg-white px-2 py-1 text-xs"
             value={data.base.id}
-            onChange={(e) => setBaseId(e.target.value)}
+            onChange={(e) => onBaseChange(e.target.value)}
           >
             {data.candidates.map((c) => (
               <option key={c.id} value={c.id}>
@@ -123,7 +138,7 @@ export function ComparisonPanel({ inspection }: { inspection: Inspection }) {
         ))}
       </div>
       {data.rules.length > 0 ? (
-        <ul className="border-t border-slate-200">{data.rules.map((r) => <RuleRow key={r.ruleId} r={r} />)}</ul>
+        <ul className="border-t border-slate-200">{data.rules.map((r) => <RuleRow key={r.ruleId} r={r} onLocate={onLocate} />)}</ul>
       ) : (
         <p className="border-t border-slate-200 px-4 py-3 text-sm text-slate-600">이전 검수와 결과가 같습니다.</p>
       )}

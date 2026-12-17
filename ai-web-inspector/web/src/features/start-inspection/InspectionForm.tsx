@@ -10,11 +10,17 @@ interface Props {
   /** 이력에서 "재검수"를 눌렀을 때 채워 넣을 값 */
   preset: { url: string; categories: CategoryId[]; profileId: string; nonce: number } | null;
   onStart: (input: { url: string; categories: CategoryId[]; profileId: string }) => Promise<void>;
+  onStartBatch: (input: { urls: string[]; categories: CategoryId[]; profileId: string }) => Promise<void>;
   onCancel: () => void;
 }
 
-export function InspectionForm({ meta, current, preset, onStart, onCancel }: Props) {
+/** 서버 대기열 한도와 같게 맞춘다 (서버가 최종 검증) */
+const MAX_BATCH = 10;
+
+export function InspectionForm({ meta, current, preset, onStart, onStartBatch, onCancel }: Props) {
   const [url, setUrl] = useState('');
+  const [multi, setMulti] = useState(false);
+  const [urlList, setUrlList] = useState('');
   const [categories, setCategories] = useState<CategoryId[]>(meta.categories.map((c) => c.id));
   const [profileId, setProfileId] = useState(meta.profiles.some((p) => p.id === 'general') ? 'general' : (meta.profiles[0]?.id ?? 'general'));
   const [submitting, setSubmitting] = useState(false);
@@ -22,6 +28,7 @@ export function InspectionForm({ meta, current, preset, onStart, onCancel }: Pro
 
   useEffect(() => {
     if (!preset) return;
+    setMulti(false);
     setUrl(preset.url);
     setCategories(preset.categories);
     setProfileId(preset.profileId);
@@ -35,11 +42,14 @@ export function InspectionForm({ meta, current, preset, onStart, onCancel }: Pro
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!url.trim()) return setError('검수할 URL을 입력해 주세요.');
+    const urls = [...new Set(urlList.split(/\s*\n\s*/).map((u) => u.trim()).filter(Boolean))];
+    if (multi ? urls.length === 0 : !url.trim()) return setError('검수할 URL을 입력해 주세요.');
+    if (multi && urls.length > MAX_BATCH) return setError(`한 번에 최대 ${MAX_BATCH}개까지 검수할 수 있습니다 (지금 ${urls.length}개).`);
     if (categories.length === 0) return setError('검수 항목을 하나 이상 선택해 주세요.');
     setSubmitting(true);
     try {
-      await onStart({ url: url.trim(), categories, profileId });
+      if (multi) await onStartBatch({ urls, categories, profileId });
+      else await onStart({ url: url.trim(), categories, profileId });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -52,22 +62,42 @@ export function InspectionForm({ meta, current, preset, onStart, onCancel }: Pro
       <form onSubmit={submit} className="space-y-4 p-4" noValidate>
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1">
-            <label htmlFor="target-url" className="mb-1 block text-xs font-semibold text-slate-700">
-              검수 대상 URL
-            </label>
-            <input
-              id="target-url"
-              type="text"
-              inputMode="url"
-              autoComplete="url"
-              spellCheck={false}
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://example.com 또는 view-source:https://example.com"
-              aria-describedby={error ? 'form-error' : undefined}
-              aria-invalid={error ? true : undefined}
-              className="h-9 w-full rounded border border-slate-400 bg-white px-3 text-sm placeholder:text-slate-500"
-            />
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label htmlFor="target-url" className="block text-xs font-semibold text-slate-700">
+                {multi ? `검수 대상 URL (한 줄에 하나, 최대 ${MAX_BATCH}개)` : '검수 대상 URL'}
+              </label>
+              <label className="flex items-center gap-1 text-xs text-slate-700">
+                <input type="checkbox" className="size-3.5" checked={multi} onChange={(e) => setMulti(e.target.checked)} />
+                여러 URL
+              </label>
+            </div>
+            {multi ? (
+              <textarea
+                id="target-url"
+                rows={4}
+                spellCheck={false}
+                value={urlList}
+                onChange={(e) => setUrlList(e.target.value)}
+                placeholder={'https://example.com\nhttps://example.com/about'}
+                aria-describedby={error ? 'form-error' : undefined}
+                aria-invalid={error ? true : undefined}
+                className="w-full rounded border border-slate-400 bg-white px-3 py-2 font-mono text-sm placeholder:text-slate-500"
+              />
+            ) : (
+              <input
+                id="target-url"
+                type="text"
+                inputMode="url"
+                autoComplete="url"
+                spellCheck={false}
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://example.com 또는 view-source:https://example.com"
+                aria-describedby={error ? 'form-error' : undefined}
+                aria-invalid={error ? true : undefined}
+                className="h-9 w-full rounded border border-slate-400 bg-white px-3 text-sm placeholder:text-slate-500"
+              />
+            )}
           </div>
           <div>
             <label htmlFor="profile" className="mb-1 block text-xs font-semibold text-slate-700">

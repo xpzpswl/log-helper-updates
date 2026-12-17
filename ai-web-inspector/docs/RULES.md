@@ -81,6 +81,7 @@
 | ruleId | 이름 | 기본 등급 | 판정 근거 | 예외 조건 |
 | --- | --- | --- | --- | --- |
 | `script/tls-certificate` | HTTPS 인증서 설정 | 오류 | 네트워크/콘솔 | HTTP 페이지는 해당 없음입니다. 검수 환경에서 TLS 연결 자체를 하지 못하면 확인하지 못함으로 표시합니다. 만료 임박 기준은 프로필 옵션 expiryWarnDays(기본 14일)로 조정합니다. |
+| `script/performance` | 페이지 로딩 성능 | 주의 | 네트워크/콘솔 | 기준: LCP 2.5초, CLS 0.1, FCP 1.8초, TTFB 0.8초 이하가 "좋음"(web.dev). 전송량 기준은 프로필 옵션 maxPageKb(기본 4000KB). 지표를 측정하지 못한 항목은 판정하지 않습니다. 검수 서버에서 한 번 측정한 실험실 값입니다. |
 | `script/console-error` | 브라우저 콘솔 오류 | 오류 | 네트워크/콘솔 | "Failed to load resource" 메시지는 네트워크 항목과 중복되므로 제외합니다. |
 | `script/console-warning` | 브라우저 콘솔 경고 | 권장 | 네트워크/콘솔 | - |
 | `script/runtime-error` | JavaScript 런타임 오류 | 오류 | 네트워크/콘솔 | - |
@@ -104,7 +105,7 @@
 | `seo/favicon` | favicon 설정 | 권장 | 렌더링 DOM | <link rel="icon"> 이 없어도 /favicon.ico 가 정상 응답하면 통과합니다. |
 | `seo/h1` | h1 제목 구조 | 주의 | 렌더링 DOM | <h1> 이 여러 개인 경우는 HTML 표준상 허용되므로 권장사항으로 표시합니다. 단계 건너뜀은 HTML 구조의 "heading 계층 구조" 항목에서 검사합니다. |
 
-총 47개 규칙 (axe-core 어댑터 1개는 axe 규칙 최대 100개를 개별 결과로 펼침)
+총 48개 규칙 (axe-core 어댑터 1개는 axe 규칙 최대 100개를 개별 결과로 펼침)
 
 > 이 표는 `server/src/modules/rules/definitions/*.ts` 의 메타데이터에서 생성했습니다. 화면에서도 `GET /api/meta` 로 같은 정보를 확인할 수 있습니다.
 
@@ -229,4 +230,5 @@ export const htmlRules: Rule[] = [/* … */, tableCaption];
 | `resource/image-weight` | `maxKb` 이미지 용량 기준 | 500 |
 | `responsive/small-tap-target` | `minSize` 최소 터치 영역(px) | 24 |
 | `script/tls-certificate` | `expiryWarnDays` 만료 임박으로 볼 남은 일수 | 14 |
+| `script/performance` | `maxPageKb` 전체 전송량 기준(KB) | 4000 |
 | `a11y/axe` | `disable` 끌 axe 규칙 id 목록 | [] |
