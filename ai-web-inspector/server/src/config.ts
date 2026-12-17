@@ -23,6 +23,8 @@ export const config = {
   dataDir: path.resolve(process.env.AWI_DATA_DIR ?? path.join(projectRoot, 'data')),
   webDist: path.join(projectRoot, 'web', 'dist'),
   profilesDir: path.join(projectRoot, 'server', 'src', 'profiles'),
+  /** 선언형 사용자 정의 규칙(JSON) 디렉터리 */
+  customRulesDir: process.env.AWI_CUSTOM_RULES_DIR?.trim() || path.join(projectRoot, 'server', 'src', 'custom-rules'),
   fixturesDir: path.join(projectRoot, 'fixtures'),
 
   /** 동시에 실행할 수 있는 검수 수 */

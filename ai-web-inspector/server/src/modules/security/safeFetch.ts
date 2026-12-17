@@ -50,7 +50,8 @@ export interface SafeFetchResult {
   finalUrl: string;
   redirects: { url: string; status: number }[];
   /** 실패 사유 분류 */
-  failure?: 'blocked' | 'dns' | 'timeout' | 'network' | 'too-many-redirects';
+  /** environment: 상위 프록시(실행 환경)가 거절 — 사이트 문제가 아님 */
+  failure?: 'blocked' | 'dns' | 'timeout' | 'network' | 'too-many-redirects' | 'environment';
   error?: string;
 }
 
@@ -114,7 +115,19 @@ export async function safeFetch(target: string, opts: SafeFetchOptions): Promise
       if (code === 'EBLOCKED') {
         return { ok: false, status: null, finalUrl: current, redirects, failure: 'blocked', error: String(err.message) };
       }
-      const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError' || /timeout/i.test(String(code));
+      // 상위 프록시(AWI_OUTBOUND_PROXY)가 터널을 거절: undici 는 AbortError 로 던지므로 시간 초과보다 먼저 판별한다
+      const proxyRefused = /Proxy response \((\d+)\)/.exec(String(err?.message ?? ''));
+      if (proxyRefused) {
+        return {
+          ok: false,
+          status: null,
+          finalUrl: current,
+          redirects,
+          failure: 'environment',
+          error: `상위 프록시가 연결을 거절했습니다 (HTTP ${proxyRefused[1]})`,
+        };
+      }
+      const isTimeout = err?.name === 'TimeoutError' || (err?.name === 'AbortError' && timeout.aborted) || /timeout/i.test(String(code));
       return {
         ok: false,
         status: null,

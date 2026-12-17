@@ -201,6 +201,7 @@ const linkUnverified = defineRule(
     };
     const occurrences: Occurrence[] = [];
     for (const { url, result } of checks) {
+      if (result.failure === 'environment') continue; // '실행 환경에서 차단되어 확인하지 못한 요청' 항목에서 보고
       let message: string | null = null;
       if (result.status !== null && [401, 403, 429].includes(result.status)) message = `HTTP ${result.status} (접근 거부 또는 요청 제한)`;
       else if (result.status === null) message = `${reasons[result.failure ?? 'network']}${result.error && result.failure === 'network' ? `: ${result.error}` : ''}`;

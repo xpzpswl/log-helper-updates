@@ -109,6 +109,8 @@ export interface RuleMeta {
   guide: FixGuide;
   /** 관련 검수 기준 (WCAG, HTML 표준 등) */
   references: string[];
+  /** JSON 으로 추가한 사용자 정의 규칙 */
+  custom?: boolean;
 }
 
 export interface RuleResult {
@@ -223,3 +225,46 @@ export const STATUS_LABEL: Record<ResultStatus, string> = {
   manual: '수동 확인',
   skipped: '해당 없음',
 };
+
+// ---- 이전 검수와 비교 ----
+
+/** new: 새로 생긴 문제, resolved: 해결됨, worse/better: 등급 변화, changed: 등급은 같고 발견 위치가 달라짐 */
+export type ComparisonChange = 'new' | 'resolved' | 'worse' | 'better' | 'changed';
+
+export const COMPARISON_CHANGE_LABEL: Record<ComparisonChange, string> = {
+  new: '새 문제',
+  resolved: '해결됨',
+  worse: '악화',
+  better: '개선',
+  changed: '위치 변경',
+};
+
+export interface RuleComparison {
+  ruleId: string;
+  name: string;
+  category: CategoryId;
+  before: ResultStatus | null;
+  after: ResultStatus | null;
+  beforeCount: number;
+  afterCount: number;
+  change: ComparisonChange;
+  /** 이번 검수에만 있는 발견 항목 (최대 20개) */
+  added: Occurrence[];
+  /** 이전 검수에만 있던 발견 항목 (최대 20개) */
+  removed: Occurrence[];
+}
+
+export interface ComparisonResponse {
+  target: InspectionListItem;
+  /** 비교 대상(이전 검수). 같은 주소의 완료된 이전 검수가 없으면 null */
+  base: InspectionListItem | null;
+  /** 같은 주소의 다른 완료된 검수 (비교 대상으로 고를 수 있음, 최신순) */
+  candidates: InspectionListItem[];
+  /** 프로필·검수 항목이 달라 결과 해석에 주의가 필요한 경우 등 */
+  notes: string[];
+  scoreDelta: number | null;
+  /** 변화가 있는 규칙만 (새 문제 → 악화 → 위치 변경 → 개선 → 해결됨 순) */
+  rules: RuleComparison[];
+  /** 두 검수 모두에서 결과가 같은 규칙 수 */
+  unchangedCount: number;
+}

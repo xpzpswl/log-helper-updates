@@ -88,7 +88,12 @@ function ResultItem({ result, onLocate, locatedKey }: { result: RuleResult } & O
           <StatusBadge status={r.status} />
           <span className="hidden w-24 shrink-0 text-xs text-slate-600 sm:block">{categoryLabel(r.category)}</span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium text-slate-900">{r.name}</span>
+            <span className="block text-sm font-medium text-slate-900">
+              {r.name}
+              {r.ruleId.startsWith('custom/') && (
+                <span className="ml-2 inline-block rounded border border-violet-300 bg-violet-50 px-1.5 text-[11px] font-medium text-violet-800 align-middle">사용자 정의</span>
+              )}
+            </span>
             <span className="block text-xs text-slate-600 sm:hidden">{categoryLabel(r.category)}</span>
           </span>
           {r.occurrenceCount > 0 && <span className="shrink-0 rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-700">{r.occurrenceCount}건</span>}

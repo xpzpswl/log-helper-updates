@@ -1,13 +1,33 @@
 {
   "id": "finance",
   "name": "금융권 웹사이트 검수 (예시)",
-  "description": "금융권 기준을 가정한 예시 프로필입니다. 실제 기관 가이드에 맞춰 조정해 사용하세요.",
+  "description": "금융권 기준을 가정한 예시 프로필입니다. 실제 기관 가이드에 맞춰 조정해 사용하세요. 예시 사용자 정의 규칙(개인정보처리방침 링크, 과장 광고 표현)을 켭니다.",
   "extends": "a11y-focus",
   "rules": {
-    "resource/target-blank-rel": { "severity": "warning" },
-    "resource/mixed-content": { "severity": "error" },
-    "resource/image-weight": { "options": { "maxKb": 300 } },
-    "responsive/small-tap-target": { "options": { "minSize": 24 } },
-    "script/console-warning": { "enabled": false }
+    "resource/target-blank-rel": {
+      "severity": "warning"
+    },
+    "resource/mixed-content": {
+      "severity": "error"
+    },
+    "resource/image-weight": {
+      "options": {
+        "maxKb": 300
+      }
+    },
+    "responsive/small-tap-target": {
+      "options": {
+        "minSize": 24
+      }
+    },
+    "script/console-warning": {
+      "enabled": false
+    },
+    "custom/privacy-policy-link": {
+      "enabled": true
+    },
+    "custom/ad-superlatives": {
+      "enabled": true
+    }
   }
 }

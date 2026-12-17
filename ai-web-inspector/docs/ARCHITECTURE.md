@@ -11,12 +11,13 @@ ai-web-inspector/
 │  ├─ src/modules/
 │  │  ├─ security/            urlPolicy(SSRF 정책) · egressProxy(브라우저 전용 프록시) · safeFetch(링크 확인)
 │  │  ├─ collector/           Playwright 수집기 · inpage.js(페이지 안 측정 스크립트) · linkChecker
-│  │  ├─ rules/               규칙 엔진 · registry · profiles · definitions/<카테고리>.ts
-│  │  ├─ inspection/          작업 대기열·진행률·중지 · REST 라우트
+│  │  ├─ rules/               규칙 엔진 · registry · profiles · customRules(JSON 규칙) · definitions/<카테고리>.ts
+│  │  ├─ inspection/          작업 대기열·진행률·중지 · 이전 검수 비교(compare) · REST 라우트
 │  │  ├─ storage/             SQLite (node:sqlite)
 │  │  ├─ report/              JSON / CSV / 인쇄용 HTML
 │  │  └─ ai/                  AI Provider 인터페이스 (기본: 미사용)
 │  ├─ src/profiles/*.json     검수 프로필
+│  ├─ src/custom-rules/*.json 선언형 사용자 정의 규칙
 │  └─ test/                   단위·통합 테스트 (node:test)
 ├─ web/                       React + TypeScript + Vite + Tailwind CSS v4 (FSD)
 │  └─ src/ app · pages · widgets · features · entities · shared
@@ -40,7 +41,9 @@ POST /api/inspections
         ▼
   linkChecker: 링크 중복 제거 → 최대 80개, 동시 6 / 호스트당 2, 8초 타임아웃, HEAD→GET 재시도
         ▼
-  rules/engine: 카테고리·프로필 필터 → 규칙 실행 → 원본 줄 번호 매핑 → 하이라이트 좌표 계산
+  rules/engine: 카테고리·프로필 필터 → 규칙 실행 → 원본 줄 번호 매핑
+        ▼
+  session.locate: 스크린샷을 찍은 해상도마다 발견 요소의 좌표를 다시 측정(하이라이트용)
         ▼
   summarize(점수) → SQLite 저장 → GET /api/inspections/:id 로 화면이 폴링
 ```
@@ -55,6 +58,9 @@ POST /api/inspections
 | 주소 정책 (`urlPolicy`) | 호스트명 차단(localhost, *.local, *.internal, 점 없는 이름, 메타데이터 이름) + DNS 해석 결과 **전부**가 공인 unicast 인지 확인 (`ipaddr.js` range). 10진수·16진수 IP, IPv4-mapped IPv6 포함 |
 | 브라우저 (`egressProxy`) | Chromium 의 모든 요청(메인 문서, 리다이렉트 목적지, 하위 리소스, iframe, WebSocket)을 검수 전용 로컬 프록시로 보냄. 프록시가 요청마다 정책을 검사하고 **검증한 IP 로 직접 연결** → DNS rebinding 방지. 차단 내역은 결과에 표시 |
 | 링크 확인 (`safeFetch`) | 리다이렉트 자동 추적 금지, hop 마다 재검증, 연결 시점 DNS lookup 결과 재검증, 본문 폐기 |
+| 인증서 진단 (`tlsCheck`) | 정책을 통과한 주소에만, 검증한 IP 로 연결. 핸드셰이크만 하고 요청은 보내지 않음 |
+| 상위 프록시 (`AWI_OUTBOUND_PROXY`) | 정책 검사를 먼저 한 뒤 상위 프록시로 전달. 상위 프록시가 거절한 연결은 사이트 오류가 아닌 "실행 환경 차단"으로 따로 기록 |
+| 사용자 정의 규칙 | 서버 관리자가 둔 JSON 만 읽음(API 로 받지 않음). 정해진 검사 유형만 지원하고 코드를 실행하지 않음. 정규식 길이·플래그·적용 텍스트 길이 제한 |
 | 브라우저 격리 | 검수마다 새 브라우저·컨텍스트, Service Worker 차단, 다운로드 차단, 팝업 자동 닫기, 대화상자 자동 닫기, WebRTC 비프록시 UDP 차단 |
 | 자원 | 검수 제한 시간 180초, 중지 시 AbortSignal 로 브라우저·프록시·소켓 정리, 서버 종료 시 전체 정리 |
 | API | 127.0.0.1 에만 바인딩, Host 헤더 검사(DNS rebinding), 비 GET 요청의 Origin 검사(CSRF), JSON 32KB 제한 |

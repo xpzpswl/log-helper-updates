@@ -1,0 +1,53 @@
+{
+  "rules": [
+    {
+      "ruleId": "custom/privacy-policy-link",
+      "category": "html",
+      "name": "개인정보처리방침 링크",
+      "description": "개인정보를 수집하는 사이트는 모든 페이지에서 개인정보처리방침으로 가는 링크를 제공해야 합니다.",
+      "severity": "error",
+      "enabled": false,
+      "check": {
+        "type": "required-element",
+        "selector": "a[href*='privacy'], a:contains('개인정보처리방침'), a:contains('개인정보 처리방침')",
+        "message": "개인정보처리방침 링크를 찾지 못했습니다."
+      },
+      "guide": {
+        "summary": "푸터에 개인정보처리방침 링크를 눈에 띄게(굵게 등) 배치합니다.",
+        "after": "<footer><a href=\"/privacy\"><strong>개인정보처리방침</strong></a></footer>"
+      },
+      "references": ["개인정보 보호법 제30조"]
+    },
+    {
+      "ruleId": "custom/ad-superlatives",
+      "category": "html",
+      "name": "과장 광고 표현",
+      "description": "근거 없는 최상급 표현은 표시·광고 관련 법령에 저촉될 수 있어 사내 기준으로 사용을 제한합니다.",
+      "severity": "warning",
+      "enabled": false,
+      "check": {
+        "type": "forbidden-text",
+        "selector": "p, li, td, h1, h2, h3, h4",
+        "pattern": "업계\\s*최초|국내\\s*유일|업계\\s*최고|100%\\s*보장"
+      },
+      "exceptions": "객관적 근거를 함께 표시한 경우는 사람이 판단해 예외 처리합니다.",
+      "guide": { "summary": "근거 자료를 함께 표시하거나 사실에 맞는 표현으로 바꿉니다.", "before": "<p>업계 최초 서비스</p>", "after": "<p>2024년 출시한 서비스 (출처: …)</p>" },
+      "references": ["표시·광고의 공정화에 관한 법률"]
+    },
+    {
+      "ruleId": "custom/tel-link-format",
+      "category": "resource",
+      "name": "전화 링크 형식",
+      "description": "tel: 링크는 숫자와 하이픈, 국가번호의 + 만 써야 모바일에서 바로 걸 수 있습니다.",
+      "severity": "warning",
+      "enabled": false,
+      "check": {
+        "type": "required-attribute",
+        "selector": "a[href^='tel:']",
+        "attribute": "href",
+        "pattern": "^tel:\\+?[0-9-]+$"
+      },
+      "guide": { "summary": "공백·괄호·문자를 빼고 숫자만 넣습니다.", "before": "<a href=\"tel:(02) 123-4567\">", "after": "<a href=\"tel:02-123-4567\">" }
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import { HistoryPanel } from '@/widgets/history-panel/HistoryPanel';
 import { occurrenceKey, ResultList } from '@/widgets/result-list/ResultList';
 import { ScreenshotViewer, type Highlight } from '@/widgets/screenshot-viewer/ScreenshotViewer';
 import { SummaryPanel } from '@/widgets/summary-panel/SummaryPanel';
+import { ComparisonPanel } from '@/widgets/comparison-panel/ComparisonPanel';
 import { DEMO } from '@/shared/config';
 import { Card } from '@/shared/ui/Card';
 
@@ -138,6 +139,7 @@ export function InspectorPage() {
           {inspection?.status === 'completed' && meta && (
             <>
               <SummaryPanel inspection={inspection} onPickStatus={filter.setOnlyStatus} />
+              <ComparisonPanel inspection={inspection} />
               <Card title="상세 검수 결과">
                 <ResultFilter
                   results={results}

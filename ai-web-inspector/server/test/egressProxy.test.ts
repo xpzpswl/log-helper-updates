@@ -49,3 +49,20 @@ test('상위 프록시가 거절한 CONNECT 는 실행 환경 차단으로 기�
     upstream.close();
   }
 });
+
+test('링크 검사: 상위 프록시가 거절하면 시간 초과가 아니라 실행 환경 차단으로 분류한다', async () => {
+  const { safeFetch } = await import('../src/modules/security/safeFetch.ts');
+  const upstream = await fakeUpstream();
+  const saved = config.outboundProxy;
+  // safeFetch 는 첫 요청 때 디스패처를 만들므로 이 파일(별도 프로세스)에서 처음 호출하기 전에 설정한다
+  (config as { outboundProxy: string }).outboundProxy = `http://127.0.0.1:${(upstream.address() as net.AddressInfo).port}`;
+  try {
+    const r = await safeFetch('https://denied.example/', { policy: allowAll, timeoutMs: 5000, maxRedirects: 2 });
+    assert.equal(r.status, null);
+    assert.equal(r.failure, 'environment');
+    assert.match(r.error!, /403/);
+  } finally {
+    (config as { outboundProxy: string }).outboundProxy = saved;
+    upstream.close();
+  }
+});

@@ -80,7 +80,7 @@
 
 | ruleId | 이름 | 기본 등급 | 판정 근거 | 예외 조건 |
 | --- | --- | --- | --- | --- |
-| `script/tls-certificate` | HTTPS 인증서 설정 | 오류 | 네트워크/콘솔 | HTTP 페이지는 해당 없음입니다. 검수 환경에서 TLS 연결 자체를 하지 못하면 확인하지 못함으로 표시합니다. |
+| `script/tls-certificate` | HTTPS 인증서 설정 | 오류 | 네트워크/콘솔 | HTTP 페이지는 해당 없음입니다. 검수 환경에서 TLS 연결 자체를 하지 못하면 확인하지 못함으로 표시합니다. 만료 임박 기준은 프로필 옵션 expiryWarnDays(기본 14일)로 조정합니다. |
 | `script/console-error` | 브라우저 콘솔 오류 | 오류 | 네트워크/콘솔 | "Failed to load resource" 메시지는 네트워크 항목과 중복되므로 제외합니다. |
 | `script/console-warning` | 브라우저 콘솔 경고 | 권장 | 네트워크/콘솔 | - |
 | `script/runtime-error` | JavaScript 런타임 오류 | 오류 | 네트워크/콘솔 | - |
@@ -152,6 +152,51 @@ export const htmlRules: Rule[] = [/* … */, tableCaption];
 - 규칙이 예외를 던져도 엔진이 잡아 `skipped` 로 기록하고 다른 규칙은 계속 실행됩니다.
 - 사용자 문구는 한국어, 위치는 가능한 한 `selector`·`line`·`rects`(하이라이트)를 채웁니다. 렌더링 DOM 기준 결과도 원본에서 같은 요소를 하나로 특정할 수 있으면 엔진이 원본 줄 번호를 자동으로 붙입니다.
 
+## 선언형 사용자 정의 규칙 (JSON)
+
+코드를 고치지 않고 기업별 규칙을 추가할 수 있습니다. `server/src/custom-rules/*.json`(또는 `AWI_CUSTOM_RULES_DIR`)에 파일을 두고 서버를 다시 시작하면 규칙 목록에 추가되고, 화면에는 "사용자 정의" 배지가 붙습니다. 프로필에서 다른 규칙처럼 켜고 끄거나 심각도를 바꿀 수 있습니다.
+
+```json
+{
+  "rules": [
+    {
+      "ruleId": "custom/privacy-policy-link",
+      "category": "html",
+      "name": "개인정보처리방침 링크",
+      "description": "모든 페이지에 개인정보처리방침 링크가 있어야 합니다.",
+      "severity": "error",
+      "enabled": false,
+      "check": { "type": "required-element", "selector": "a:contains('개인정보처리방침')", "message": "링크를 찾지 못했습니다." },
+      "guide": { "summary": "푸터에 링크를 추가합니다.", "after": "<a href=\"/privacy\">개인정보처리방침</a>" },
+      "references": ["개인정보 보호법 제30조"]
+    }
+  ]
+}
+```
+
+| 필드 | 설명 |
+| --- | --- |
+| `ruleId` | `custom/` 로 시작, 영소문자·숫자·`-`. 기본 규칙·다른 사용자 정의 규칙과 겹치면 안 됩니다 |
+| `category` | `html`, `a11y`, `resource`, `responsive`, `script`, `seo` 중 하나 |
+| `severity` | `error`, `warning`, `info` |
+| `enabled` | 기본 활성화 여부 (생략 시 true). 예시 파일의 규칙은 모두 false 이고 `finance` 예시 프로필에서 일부를 켭니다 |
+| `check.type` | 아래 검사 유형 중 하나 |
+| `check.selector` | 검사할 요소의 CSS selector (Cheerio 기준, `:contains()` 사용 가능) |
+| `check.target` | `dom`(렌더링 DOM, 기본) 또는 `source`(원본 HTML, 줄 번호 표시) |
+| `check.message` | 발견 항목에 표시할 문구 (생략 시 기본 문구) |
+
+| 검사 유형 | 의미 | 추가 필드 |
+| --- | --- | --- |
+| `forbidden-element` | selector 에 해당하는 요소가 있으면 발견 | - |
+| `required-element` | 해당 요소가 `min` 개(기본 1) 미만이면 발견 | `min` |
+| `required-attribute` | 해당 요소에 속성이 없거나, `pattern` 이 있으면 값이 정규식과 맞지 않을 때 발견 | `attribute`, `pattern`, `flags` |
+| `forbidden-text` | 해당 요소의 텍스트에 정규식이 나오면 발견 | `pattern`, `flags` |
+
+- 정해진 검사 유형만 지원하며 스크립트나 코드를 실행하지 않습니다. 규칙 파일은 서버에 둔 것만 읽고, 검수 요청으로는 받지 않습니다.
+- 정규식은 200자 이하, 플래그는 `i`, `m`, `s`, `u` 만 쓸 수 있고, 요소당 텍스트 앞 10,000자에만 적용합니다. 서버 관리자가 작성하는 파일이므로 지나치게 복잡한 정규식(역추적이 많은 패턴)은 피하세요.
+- 잘못된 규칙은 서버 로그에 이유를 남기고 건너뜁니다. 나머지 규칙과 서버는 그대로 동작합니다.
+- 예시: `server/src/custom-rules/example.json` (개인정보처리방침 링크, 과장 광고 표현, 전화 링크 형식)
+
 ## 검수 프로필 (기업별 규칙)
 
 `server/src/profiles/*.json` 파일 하나가 프로필 하나입니다. 서버 시작 시 자동으로 읽어 화면의 "검수 프로필" 목록에 표시합니다.
@@ -183,4 +228,5 @@ export const htmlRules: Rule[] = [/* … */, tableCaption];
 | --- | --- | --- |
 | `resource/image-weight` | `maxKb` 이미지 용량 기준 | 500 |
 | `responsive/small-tap-target` | `minSize` 최소 터치 영역(px) | 24 |
+| `script/tls-certificate` | `expiryWarnDays` 만료 임박으로 볼 남은 일수 | 14 |
 | `a11y/axe` | `disable` 끌 axe 규칙 id 목록 | [] |

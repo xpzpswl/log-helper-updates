@@ -101,23 +101,26 @@ function attachSourceLines(results: RuleResult[], $raw: cheerio.CheerioAPI): voi
 }
 
 /** 하이라이트 좌표가 필요한 selector 목록 */
-export function selectorsToLocate(results: RuleResult[], viewport: number): string[] {
+/** 하이라이트 좌표를 구해야 하는 selector (해상도별 검사 결과는 이미 해상도별 좌표가 있으므로 제외) */
+export function selectorsToLocate(results: RuleResult[]): string[] {
   const set = new Set<string>();
   for (const r of results) {
     if (r.status === 'pass' || r.status === 'skipped') continue;
     for (const o of r.occurrences) {
-      if (o.selector && !o.rects?.[String(viewport)] && !o.viewports?.length) set.add(o.selector);
+      if (o.selector && !o.viewports?.length) set.add(o.selector);
     }
   }
   return Array.from(set);
 }
 
-export function applyLocatedRects(results: RuleResult[], rects: Record<string, Rect>, viewport: number): void {
+/** 해상도별로 구한 좌표를 결과에 넣는다. 규칙이 이미 기록한 좌표는 덮어쓰지 않는다. */
+export function applyLocatedRects(results: RuleResult[], byViewport: Record<string, Record<string, Rect>>): void {
   for (const r of results) {
     for (const o of r.occurrences) {
-      const rect = o.selector ? rects[o.selector] : undefined;
-      if (rect && !o.rects?.[String(viewport)] && !o.viewports?.length) {
-        o.rects = { ...(o.rects ?? {}), [String(viewport)]: rect };
+      if (!o.selector || o.viewports?.length) continue;
+      for (const [width, rects] of Object.entries(byViewport)) {
+        const rect = rects[o.selector];
+        if (rect && !o.rects?.[width]) o.rects = { ...(o.rects ?? {}), [width]: rect };
       }
     }
   }

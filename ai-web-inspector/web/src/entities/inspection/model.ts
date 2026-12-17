@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Inspection, InspectionListItem, MetaResponse } from '@contract';
+import type { ComparisonResponse, Inspection, InspectionListItem, MetaResponse } from '@contract';
 import { inspectionApi } from './api';
 
 export const isActive = (status: Inspection['status']) => status === 'queued' || status === 'running';
@@ -54,4 +54,25 @@ export function useInspection(id: string | null, onFinished: () => void) {
   }, [id]);
 
   return { inspection, error };
+}
+
+/** 완료된 검수를 같은 주소의 이전 검수와 비교한다 (baseId 를 주면 그 검수와 비교) */
+export function useComparison(inspection: Inspection | null, baseId: string | null) {
+  const [data, setData] = useState<ComparisonResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const id = inspection?.status === 'completed' ? inspection.id : null;
+  useEffect(() => {
+    setData(null);
+    setError(null);
+    if (!id) return;
+    let stopped = false;
+    inspectionApi.compare(id, baseId ?? undefined).then(
+      (d) => !stopped && setData(d),
+      (e: Error) => !stopped && setError(e.message),
+    );
+    return () => {
+      stopped = true;
+    };
+  }, [id, baseId]);
+  return { data, error };
 }

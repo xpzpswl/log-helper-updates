@@ -126,7 +126,9 @@ test('오류 페이지: 심어 둔 문제를 카테고리별로 검출한다', a
   const scroll = byId(i, 'responsive/horizontal-scroll').occurrences[0];
   assert.deepEqual(scroll.viewports, [320, 375, 390, 768, 1280]);
   assert.ok(scroll.rects!['320'].width >= 1400);
-  assert.ok(byId(i, 'resource/broken-image').occurrences[0].rects!['1280'], '기준 해상도 좌표가 있어야 한다');
+  const imgRects = byId(i, 'resource/broken-image').occurrences[0].rects!;
+  assert.ok(imgRects['1280'], '기준 해상도 좌표가 있어야 한다');
+  assert.ok(imgRects['320'] && imgRects['768'], '해상도별 검사가 아닌 규칙도 다른 해상도의 하이라이트 좌표가 있어야 한다');
 
   // 작은 터치 영역: 붙어 있는 아이콘 링크·닫기 버튼은 검출, 주변에 다른 대상이 없는 작은 링크는 간격 예외로 통과
   const tap = byId(i, 'responsive/small-tap-target').occurrences.map((o) => o.html ?? '');
@@ -158,6 +160,17 @@ test('검수 항목 선택: 선택한 카테고리의 규칙만 실행한다', a
   assert.equal(i.screenshots!.length, 1);
 });
 
+test('사용자 정의 규칙: 프로필에서 켠 JSON 규칙만 실행한다', async () => {
+  const general = await inspect(`${base}/bad/`, { categories: ['html'] });
+  assert.equal(general.results!.some((r) => r.ruleId.startsWith('custom/')), false, '예시 규칙은 기본으로 꺼져 있다');
+  const finance = await inspect(`${base}/bad/`, { categories: ['html'], profileId: 'finance' });
+  assert.equal(byId(finance, 'custom/privacy-policy-link').status, 'error');
+  const ad = byId(finance, 'custom/ad-superlatives');
+  assert.equal(ad.status, 'warning');
+  assert.match(ad.occurrences[0].message!, /업계 최초/);
+  assert.ok(ad.occurrences[0].line, '원본 줄 번호를 붙인다');
+});
+
 test('프로필: 설정 파일로 규칙을 끄고 심각도를 바꾼다', async () => {
   const i = await inspect(`${base}/bad/`, { categories: ['html', 'seo'], profileId: 'a11y-focus' });
   assert.equal(byId(i, 'html/heading-order').status, 'error');
@@ -182,6 +195,20 @@ test('SSRF: 허용된 페이지가 내부 주소로 리다이렉트하면 차단
   const i = await inspect(`${base}/redirect-internal`);
   assert.equal(i.status, 'failed');
   assert.match(i.error!, /차단된 주소로 이동/);
+});
+
+test('이전 검수와 비교: 같은 주소의 이전 결과를 찾아 비교한다', async () => {
+  const first = await inspect(`${base}/good/`, { categories: ['html', 'seo'] });
+  const second = await inspect(`${base}/good/`, { categories: ['html', 'seo'] });
+  const cmp = service.getComparison(second.id)!;
+  assert.equal(cmp.base?.id, first.id);
+  assert.equal(cmp.scoreDelta, 0);
+  assert.deepEqual(cmp.rules, [], '같은 페이지를 다시 검수하면 변화가 없어야 한다');
+  assert.ok(cmp.unchangedCount > 0);
+  // 첫 검수는 그보다 이전 기록이 없다 (다른 테스트의 /good/ 검수는 더 먼저일 수 있으므로 다른 주소로 확인)
+  const other = await inspect(`${base}/good/sub.html`, { categories: ['seo'] });
+  assert.equal(service.getComparison(other.id)!.base, null);
+  assert.throws(() => service.getComparison(second.id, other.id), service.RequestError);
 });
 
 test('HTML 이 아닌 응답은 검수하지 않는다', async () => {

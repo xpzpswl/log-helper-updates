@@ -1,4 +1,4 @@
-import type { Inspection, InspectionListItem, MetaResponse, StartInspectionRequest } from '@contract';
+import type { ComparisonResponse, Inspection, InspectionListItem, MetaResponse, StartInspectionRequest } from '@contract';
 import { api, ApiError } from '@/shared/api/client';
 import { DEMO } from '@/shared/config';
 
@@ -15,6 +15,8 @@ export const inspectionApi = DEMO
       meta: () => demoJson<MetaResponse>('meta.json'),
       list: () => demoJson<InspectionListItem[]>('inspections.json'),
       get: (id: string) => demoJson<Inspection>(`inspections/${encodeURIComponent(id)}.json`),
+      // 데모 데이터에는 비교 결과가 없다 (null 이면 화면에서 비교 영역을 숨긴다)
+      compare: (_id: string, _baseId?: string): Promise<ComparisonResponse | null> => Promise.resolve(null),
       start: (_body: StartInspectionRequest): Promise<Inspection> => demoOnly(),
       cancel: (_id: string): Promise<{ cancelled: boolean }> => demoOnly(),
       remove: (_id: string): Promise<void> => demoOnly(),
@@ -25,6 +27,8 @@ export const inspectionApi = DEMO
       meta: () => api<MetaResponse>('/meta'),
       list: () => api<InspectionListItem[]>('/inspections'),
       get: (id: string) => api<Inspection>(`/inspections/${id}`),
+      compare: (id: string, baseId?: string): Promise<ComparisonResponse | null> =>
+        api<ComparisonResponse>(`/inspections/${id}/compare${baseId ? `?base=${encodeURIComponent(baseId)}` : ''}`),
       start: (body: StartInspectionRequest) => api<Inspection>('/inspections', { method: 'POST', body: JSON.stringify(body) }),
       cancel: (id: string) => api<{ cancelled: boolean }>(`/inspections/${id}/cancel`, { method: 'POST' }),
       remove: (id: string) => api<void>(`/inspections/${id}`, { method: 'DELETE' }),

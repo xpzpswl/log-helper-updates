@@ -76,6 +76,7 @@ npm run check       # 위 두 가지 + 화면 빌드
 | `AWI_JOB_TIMEOUT_MS` | `180000` | 검수 1건 제한 시간 |
 | `AWI_NAV_TIMEOUT_MS` | `30000` | 페이지 접속 제한 시간 |
 | `AWI_LINK_MAX` | `80` | 페이지당 확인할 최대 링크 수 |
+| `AWI_CUSTOM_RULES_DIR` | `server/src/custom-rules` | 선언형 사용자 정의 규칙(JSON) 폴더. 형식은 [docs/RULES.md](docs/RULES.md#선언형-사용자-정의-규칙-json) |
 | `AWI_ALLOW_PRIVATE_HOSTS` | (없음) | **개발/테스트 전용.** SSRF 차단 예외로 허용할 `host:port` 목록 (쉼표 구분) |
 | `AWI_OUTBOUND_PROXY` | (없음) | 회사 프록시 뒤에서 실행할 때 사용할 아웃바운드 HTTP 프록시. 브라우저 요청·링크 검사·인증서 진단이 모두 이 프록시를 거칩니다(접근 정책 검사는 그 전에 먼저 적용). 프록시가 거절한 호스트는 "실행 환경에서 차단되어 확인하지 못한 요청"으로 따로 표시됩니다 |
 

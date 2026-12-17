@@ -3,7 +3,8 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import { BASE_VIEWPORT_WIDTH, CATEGORIES, type CategoryId, type Inspection, type InspectionListItem } from '../../../../shared/types.ts';
+import { compareInspections, listItem } from './compare.ts';
+import { CATEGORIES, type ComparisonResponse, type CategoryId, type Inspection, type InspectionListItem } from '../../../../shared/types.ts';
 import { config } from '../../config.ts';
 import { checkLinks, selectLinkTargets } from '../collector/linkChecker.ts';
 import { CollectorSession, InspectionAbortedError, PageLoadError } from '../collector/session.ts';
@@ -124,8 +125,7 @@ async function runJob(job: Job): Promise<void> {
     const results = await runRules(snapshot, categories, inspection.profileId);
 
     progress(96, '오류 위치 계산');
-    const rects = await session.locate(selectorsToLocate(results, BASE_VIEWPORT_WIDTH));
-    applyLocatedRects(results, rects, BASE_VIEWPORT_WIDTH);
+    applyLocatedRects(results, await session.locate(selectorsToLocate(results)));
 
     inspection.page = snapshot.page;
     inspection.results = results;
@@ -178,6 +178,30 @@ export function cancelInspection(id: string): boolean {
 
 export function getInspection(id: string): Inspection | null {
   return jobs.get(id)?.inspection ?? inspectionRepo.get(id);
+}
+
+/**
+ * 이전 검수와 비교. baseId 를 주지 않으면 같은 주소의 완료된 검수 중 이번보다 먼저 한 것을
+ * (같은 프로필을 우선해) 고른다. 비교할 검수가 없으면 base 가 null 인 응답.
+ */
+export function getComparison(id: string, baseId?: string): ComparisonResponse | null {
+  const target = getInspection(id);
+  if (!target) return null;
+  if (target.status !== 'completed') throw new RequestError('완료된 검수만 비교할 수 있습니다.', 409);
+  const candidates = inspectionRepo.list(500).filter((i) => i.id !== id && i.url === target.url && i.status === 'completed');
+  let baseItem: InspectionListItem | undefined;
+  if (baseId) {
+    baseItem = candidates.find((c) => c.id === baseId);
+    if (!baseItem) throw new RequestError('같은 주소의 완료된 검수만 비교 대상으로 고를 수 있습니다.', 400);
+  } else {
+    const earlier = candidates.filter((c) => c.createdAt < target.createdAt);
+    baseItem = earlier.find((c) => c.profileId === target.profileId) ?? earlier[0];
+  }
+  const base = baseItem ? inspectionRepo.get(baseItem.id) : null;
+  if (!base) {
+    return { target: listItem(target), base: null, candidates, notes: [], scoreDelta: null, rules: [], unchangedCount: 0 };
+  }
+  return compareInspections(base, target, candidates);
 }
 
 export function listInspections(): InspectionListItem[] {

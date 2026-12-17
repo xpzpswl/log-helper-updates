@@ -72,6 +72,17 @@ const consoleWarning = defineRule(
   },
 );
 
+const NETWORK_ERROR_MESSAGE = /Failed to fetch|NetworkError when attempting to fetch|Load failed|Network Error/i;
+
+/**
+ * 실행 환경(상위 프록시)이 XHR/fetch 를 거절한 검수에서 생긴 네트워크 오류 메시지인가.
+ * 오류 객체에는 요청 URL 이 없으므로, 환경 차단된 XHR/fetch 가 있었고 메시지가 네트워크 실패 형태일 때만 그렇게 본다.
+ */
+function isLikelyEnvironmentFetchError(message: string, network: NetworkEntry[]): boolean {
+  if (!NETWORK_ERROR_MESSAGE.test(message)) return false;
+  return network.some((e) => e.blockedByEnvironment && ['xhr', 'fetch'].includes(e.resourceType));
+}
+
 const runtimeError = defineRule(
   {
     ruleId: 'script/runtime-error',
@@ -91,10 +102,12 @@ const runtimeError = defineRule(
   },
   (ctx) =>
     found(
-      ctx.snapshot.pageErrors.map((e) => ({
-        message: truncate(e.message, 500),
-        html: e.stack ? truncate(e.stack.split('\n').slice(0, 4).join('\n'), 400) : undefined,
-      })),
+      ctx.snapshot.pageErrors
+        .filter((e) => !isLikelyEnvironmentFetchError(e.message, ctx.snapshot.network))
+        .map((e) => ({
+          message: truncate(e.message, 500),
+          html: e.stack ? truncate(e.stack.split('\n').slice(0, 4).join('\n'), 400) : undefined,
+        })),
     ),
 );
 
@@ -263,7 +276,7 @@ const blockedByEnvironment = defineRule(
     severity: 'info',
     enabled: true,
     source: 'network',
-    appliesTo: '상위 프록시가 CONNECT 를 200 이외의 응답으로 거절한 호스트로 보낸 요청',
+    appliesTo: '상위 프록시가 CONNECT 를 200 이외의 응답으로 거절한 호스트로 보낸 요청과 링크 검사, 그 때문에 생긴 것으로 보이는 네트워크 오류(Failed to fetch 등)',
     exceptions: '상위 프록시를 쓰지 않으면 해당 없음(통과)으로 표시됩니다.',
     guide: {
       summary: '검수 환경의 네트워크 허용 목록에 해당 호스트를 추가한 뒤 다시 검수하거나, 실제 브라우저에서 직접 확인합니다.',
@@ -273,8 +286,17 @@ const blockedByEnvironment = defineRule(
   (ctx) => {
     const blocked = ctx.snapshot.environmentBlockedRequests;
     const affected = ctx.snapshot.network.filter((e) => e.blockedByEnvironment);
+    const links = (ctx.snapshot.linkChecks ?? []).filter((c) => c.result.failure === 'environment');
+    const errors = ctx.snapshot.pageErrors.filter((e) => isLikelyEnvironmentFetchError(e.message, ctx.snapshot.network));
+    const extra: Occurrence[] = [
+      ...links.map((c) => ({ url: c.url, message: `링크 상태 확인 불가 — ${c.result.error ?? '상위 프록시가 연결을 거절했습니다'}` })),
+      ...errors.map((e) => ({
+        message: `차단된 요청 때문에 생긴 것으로 보이는 JavaScript 오류: ${truncate(e.message, 300)}`,
+        html: e.stack ? truncate(e.stack.split('\n').slice(0, 4).join('\n'), 400) : undefined,
+      })),
+    ];
     return manual(
-      blocked.map((b) => {
+      [...blocked.map((b) => {
         const n = affected.filter((e) => {
           try {
             const u = new URL(e.url);
@@ -283,8 +305,8 @@ const blockedByEnvironment = defineRule(
             return false;
           }
         }).length;
-        return { url: b.target, message: `${b.reason}${n > 0 ? ` — 영향받은 요청 ${n}건` : ''}` };
-      }),
+        return { url: b.target, message: `${b.reason}${n > 0 ? ` — 영향받은 요청 ${n}건` : ''}` } as Occurrence;
+      }), ...extra],
       '검수 환경이 접근을 허용하지 않아 결과를 확인할 수 없습니다. 실제 사용자 환경에서는 정상일 수 있습니다.',
     );
   },
@@ -301,7 +323,7 @@ const tlsCertificate = defineRule(
     enabled: true,
     source: 'network',
     appliesTo: '최종 페이지 주소가 HTTPS 인 경우 그 호스트의 TLS 인증서',
-    exceptions: 'HTTP 페이지는 해당 없음입니다. 검수 환경에서 TLS 연결 자체를 하지 못하면 확인하지 못함으로 표시합니다.',
+    exceptions: 'HTTP 페이지는 해당 없음입니다. 검수 환경에서 TLS 연결 자체를 하지 못하면 확인하지 못함으로 표시합니다. 만료 임박 기준은 프로필 옵션 expiryWarnDays(기본 14일)로 조정합니다.',
     guide: {
       summary: '서버에 leaf 인증서만이 아니라 중간 인증서를 포함한 전체 체인(fullchain)을 설정하고, 사용하는 모든 도메인(www 포함)을 인증서에 넣습니다.',
       before: 'ssl_certificate /etc/letsencrypt/live/example.com/cert.pem;',
@@ -314,6 +336,10 @@ const tlsCertificate = defineRule(
     if (!tls) return skipped('HTTPS 페이지가 아니거나 인증서를 진단하지 못했습니다.');
     if (!tls.connected) return skipped(`인증서를 확인하지 못했습니다: ${tls.error ?? '알 수 없는 오류'}`);
     const problems = describeTlsProblems(tls);
+    const warnDays = Number(ctx.options.expiryWarnDays ?? 14);
+    if (tls.problem !== 'expired' && tls.daysLeft !== undefined && tls.daysLeft <= warnDays) {
+      problems.push(`인증서 만료가 ${tls.daysLeft}일 남았습니다 (만료: ${tls.validTo}). 자동 갱신이 동작하는지 확인하세요.`);
+    }
     if (problems.length === 0) {
       return pass(`${tls.host} 인증서 정상 (발급자: ${tls.issuer ?? '-'}, 만료까지 ${tls.daysLeft ?? '?'}일, ${tls.protocol ?? ''})`);
     }

@@ -26,8 +26,8 @@ npm run build && npm run start:fixtures   # http://localhost:4000 에서 http://
 ## 추천 다음 작업 (우선순위 순)
 
 1. 실제 공개 사이트 여러 곳으로 검수해 오탐 튜닝 계속 (특히 `responsive/overlap`, `responsive/clipped-content`, `html/semantic`). 수동 실행: `cd server && AWI_OUTBOUND_PROXY=<프록시> npx tsx test/run-many.ts <url...> [--full]`. 진행 상황은 PROGRESS.md 의 "남은 것" 참고
-2. 비반응형 규칙의 해상도별 하이라이트 좌표 (`session.locate` 를 해상도마다 호출)
-3. 선언형 JSON 커스텀 규칙 (selector + 조건) — 기업별 규칙을 코드 없이 추가
-4. 이전 검수와의 비교(diff) 화면
+2. 비교 결과를 보고서에 포함, 비교 화면에서 위치 보기
+3. 사용자 정의 규칙 파일 오류를 화면(/meta)에 표시, 재시작 없이 다시 읽기
+4. 페이지 성능 지표 (LCP, CLS 등)
 5. 여러 URL 일괄 검수 (대기열은 이미 있음)
 6. AI Provider 실제 구현 (사용자 동의 UI 포함)

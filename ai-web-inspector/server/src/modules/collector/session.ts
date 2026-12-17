@@ -77,6 +77,8 @@ export class CollectorSession {
   private context: BrowserContext | null = null;
   private page: Page | null = null;
   private proxy: EgressProxy | null = null;
+  /** 스크린샷을 찍은 해상도 */
+  private capturedWidths: number[] = [];
   /** 시작 URL 의 HTTPS 인증서 진단 (페이지 이동과 동시에 시작) */
   private tlsPromise: Promise<TlsFacts | null> = Promise.resolve(null);
   private closed = false;
@@ -302,6 +304,7 @@ export class CollectorSession {
       }
       try {
         screenshots.push(await this.screenshot(page, vp.width));
+        this.capturedWidths.push(vp.width);
       } catch (err) {
         if (this.opts.signal.aborted) throw err;
         notices.push(`${vp.width}px 스크린샷 저장에 실패했습니다.`);
@@ -417,14 +420,33 @@ export class CollectorSession {
     return { viewport: width, width, height: shotHeight, truncated };
   }
 
-  /** 기준 해상도에서 selector 들의 현재 좌표를 구한다 (스크린샷 하이라이트용) */
-  async locate(selectors: string[]): Promise<Record<string, Rect>> {
-    if (!this.page || this.closed || selectors.length === 0) return {};
+  /**
+   * 스크린샷을 찍은 각 해상도에서 selector 들의 좌표를 구한다 (스크린샷 하이라이트용).
+   * 결과: { [해상도]: { [selector]: rect } }. 그 해상도에서 보이지 않는 요소는 빠진다.
+   */
+  async locate(selectors: string[]): Promise<Record<string, Record<string, Rect>>> {
+    const out: Record<string, Record<string, Rect>> = {};
+    if (!this.page || this.closed || selectors.length === 0) return out;
+    const page = this.page;
+    const list = JSON.stringify(selectors.slice(0, 2000));
+    const base = VIEWPORTS.find((v) => v.width === BASE_VIEWPORT_WIDTH)!;
+    // 기준 해상도를 먼저 구해 두면 나머지 해상도에서 실패해도 기존 동작(기준 해상도 하이라이트)은 유지된다
+    const order = [base, ...VIEWPORTS.filter((v) => v.width !== base.width && this.capturedWidths.includes(v.width))];
     try {
-      await this.page.evaluate(inpageSource);
-      return (await this.page.evaluate(`window.__awi.locate(${JSON.stringify(selectors.slice(0, 2000))})`)) as Record<string, Rect>;
+      for (const vp of order) {
+        if (this.closed || this.opts.signal.aborted) break;
+        if (vp !== base) {
+          await page.setViewportSize({ width: vp.width, height: vp.height });
+          await page.waitForTimeout(200);
+        }
+        await page.evaluate(inpageSource);
+        out[String(vp.width)] = (await page.evaluate(`window.__awi.locate(${list})`)) as Record<string, Rect>;
+      }
     } catch {
-      return {};
+      /* 페이지가 닫혔거나 이동한 경우: 구한 만큼만 쓴다 */
+    } finally {
+      await page.setViewportSize({ width: base.width, height: base.height }).catch(() => undefined);
     }
+    return out;
   }
 }

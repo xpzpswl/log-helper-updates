@@ -6,7 +6,7 @@ import { toCsv, toHtml, toJson } from '../report/report.ts';
 import { listProfiles } from '../rules/profiles.ts';
 import { allRules } from '../rules/registry.ts';
 import { screenshotDir } from '../storage/db.ts';
-import { cancelInspection, deleteInspection, getInspection, listInspections, RequestError, startInspection } from './service.ts';
+import { cancelInspection, deleteInspection, getComparison, getInspection, listInspections, RequestError, startInspection } from './service.ts';
 
 export const apiRouter = Router();
 const ID = /^[0-9a-f-]{36}$/;
@@ -35,6 +35,15 @@ apiRouter.post('/inspections', async (req, res) => {
 apiRouter.get('/inspections/:id', (req, res) => {
   const inspection = withInspection(req, res);
   if (inspection) res.json(inspection);
+});
+
+apiRouter.get('/inspections/:id/compare', (req, res) => {
+  const id = String(req.params.id);
+  const baseId = typeof req.query.base === 'string' && req.query.base ? req.query.base : undefined;
+  if (!ID.test(id) || (baseId !== undefined && !ID.test(baseId))) return void res.status(404).json({ error: '검수 기록을 찾을 수 없습니다.' });
+  const result = getComparison(id, baseId);
+  if (!result) return void res.status(404).json({ error: '검수 기록을 찾을 수 없습니다.' });
+  res.json(result);
 });
 
 apiRouter.post('/inspections/:id/cancel', (req, res) => {
