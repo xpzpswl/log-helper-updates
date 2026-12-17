@@ -71,6 +71,8 @@ export interface Rect {
 
 /** 문제가 발견된 개별 위치 */
 export interface Occurrence {
+  /** 위치 정보가 없는 항목을 검수 간에 같은 항목으로 알아보기 위한 고정 식별자 (예: perf:cls) */
+  key?: string;
   message?: string;
   selector?: string;
   html?: string;

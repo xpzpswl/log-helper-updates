@@ -77,3 +77,9 @@ test('한쪽에서만 실행된 규칙은 제외하고, axe 세부 항목은 없
   assert.deepEqual(r.rules.map((x) => `${x.change}:${x.ruleId}`), ['new:a11y/axe/label']);
   assert.ok(r.notes.some((n) => /2개/.test(n)));
 });
+
+test('고정 식별자(key)가 있으면 메시지 속 수치가 달라도 같은 항목으로 본다', () => {
+  const withMsg = (msg: string) => ({ ...rule('p', 'warning'), occurrences: [{ key: 'perf:cls', message: msg }], occurrenceCount: 1 });
+  const r = compareInspections(insp('1', [withMsg('CLS 0.248 — 개선 필요')], 0), insp('2', [withMsg('CLS 0.255 — 나쁨')], 0));
+  assert.deepEqual(r.rules, []);
+});

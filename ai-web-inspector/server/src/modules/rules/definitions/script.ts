@@ -376,16 +376,16 @@ const performanceRule = defineRule(
     const maxPageKb = Number(ctx.options.maxPageKb ?? 4000);
     const sec = (ms: number) => `${(ms / 1000).toFixed(2)}초`;
     const out: Occurrence[] = [];
-    const check = (value: number | null, good: number, poor: number, label: string, fmt: (v: number) => string, extra: Partial<Occurrence> = {}) => {
+    const check = (key: string, value: number | null, good: number, poor: number, label: string, fmt: (v: number) => string, extra: Partial<Occurrence> = {}) => {
       if (value === null || value <= good) return;
-      out.push({ ...extra, message: `${label} ${fmt(value)} — ${value > poor ? '나쁨' : '개선 필요'} (좋음: ${fmt(good)} 이하)` });
+      out.push({ ...extra, key: `perf:${key}`, message: `${label} ${fmt(value)} — ${value > poor ? '나쁨' : '개선 필요'} (좋음: ${fmt(good)} 이하)` });
     };
-    check(m.lcp, 2500, 4000, 'LCP(가장 큰 콘텐츠 표시)', sec, m.lcpElement ? { selector: m.lcpElement } : {});
-    check(m.cls, 0.1, 0.25, 'CLS(누적 레이아웃 이동)', (v) => v.toFixed(3));
-    check(m.fcp, 1800, 3000, 'FCP(첫 콘텐츠 표시)', sec);
-    check(m.ttfb, 800, 1800, 'TTFB(첫 바이트)', sec);
+    check('lcp', m.lcp, 2500, 4000, 'LCP(가장 큰 콘텐츠 표시)', sec, m.lcpElement ? { selector: m.lcpElement } : {});
+    check('cls', m.cls, 0.1, 0.25, 'CLS(누적 레이아웃 이동)', (v) => v.toFixed(3));
+    check('fcp', m.fcp, 1800, 3000, 'FCP(첫 콘텐츠 표시)', sec);
+    check('ttfb', m.ttfb, 800, 1800, 'TTFB(첫 바이트)', sec);
     const kb = Math.round(m.transferBytes / 1024);
-    if (kb > maxPageKb) out.push({ message: `전체 전송량 ${kb.toLocaleString()}KB (기준 ${maxPageKb.toLocaleString()}KB 이하)` });
+    if (kb > maxPageKb) out.push({ key: 'perf:weight', message: `전체 전송량 ${kb.toLocaleString()}KB (기준 ${maxPageKb.toLocaleString()}KB 이하)` });
     const summary = [
       m.lcp !== null && `LCP ${sec(m.lcp)}`,
       m.cls !== null && `CLS ${m.cls.toFixed(3)}`,

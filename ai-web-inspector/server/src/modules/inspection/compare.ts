@@ -21,9 +21,10 @@ const ORDER: ComparisonChange[] = ['new', 'worse', 'changed', 'better', 'resolve
 
 /**
  * 같은 문제인지 판단하는 키. 위치(selector)나 주소가 있으면 그것으로 판단하고(메시지 속 수치·기준값이 바뀌어도 같은 항목),
- * 위치 정보가 없는 항목만 메시지로 비교한다.
+ * 규칙이 고정 식별자(key)를 준 항목은 그것으로, 위치 정보가 없는 나머지 항목만 메시지로 비교한다.
  */
-const occKey = (o: Occurrence) => (o.selector || o.url ? `${o.selector ?? ''}|${o.url ?? ''}` : `msg|${o.message ?? ''}`);
+const occKey = (o: Occurrence) =>
+  o.key ? `key|${o.key}` : o.selector || o.url ? `${o.selector ?? ''}|${o.url ?? ''}` : `msg|${o.message ?? ''}`;
 
 function diffOccurrences(before: Occurrence[], after: Occurrence[]) {
   const b = new Set(before.map(occKey));
