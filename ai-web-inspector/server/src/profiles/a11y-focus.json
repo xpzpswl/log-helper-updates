@@ -1,0 +1,14 @@
+{
+  "id": "a11y-focus",
+  "name": "웹 접근성 집중 검수",
+  "description": "접근성 관련 항목의 심각도를 높이고, 접근성과 무관한 권장 항목은 끕니다.",
+  "extends": "general",
+  "rules": {
+    "html/heading-order": { "severity": "error" },
+    "responsive/small-tap-target": { "severity": "error" },
+    "resource/empty-href": { "severity": "error" },
+    "seo/open-graph": { "enabled": false },
+    "seo/canonical": { "enabled": false },
+    "resource/image-oversized": { "enabled": false }
+  }
+}

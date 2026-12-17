@@ -1,0 +1,28 @@
+{
+  "name": "@awi/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test --test-concurrency=1 test/*.test.ts",
+    "fixtures": "tsx src/fixtures-server.ts"
+  },
+  "dependencies": {
+    "axe-core": "^4.14.1",
+    "cheerio": "^1.2.0",
+    "express": "^5.3.0",
+    "htmlhint": "^1.9.2",
+    "ipaddr.js": "^2.5.0",
+    "playwright": "1.63.0",
+    "undici": "^8.14.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,13 @@
+body { margin: 0; font-family: sans-serif; }
+.header { background: url(img/bg-missing.png); padding: 8px; }
+.ico { display: inline-block; width: 16px; height: 16px; background: #333; }
+.btn-close { width: 16px; height: 16px; padding: 0; border: 0; background: #999; }
+.low-contrast { color: #c8c8c8; background: #ffffff; }
+.tiny-link { display: inline-block; font-size: 10px; width: 10px; height: 10px; line-height: 10px; }
+.fixed-wide { width: 1400px; background: #fde68a; padding: 8px; }
+.clip-box { width: 200px; height: 36px; overflow: hidden; border: 1px solid #999; }
+.overlap-wrap { position: relative; height: 60px; }
+.overlap-a, .overlap-b { position: absolute; left: 10px; margin: 0; width: 200px; }
+.overlap-a { top: 10px; }
+.overlap-b { top: 16px; }
+iframe { width: 200px; height: 60px; }

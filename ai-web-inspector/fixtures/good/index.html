@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>정상 테스트 페이지 | AI Web Inspector</title>
+  <meta name="description" content="AI Web Inspector 의 검수 엔진이 오탐 없이 통과시키는지 확인하기 위한 정상 페이지입니다.">
+  <link rel="canonical" href="https://example.com/good/">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta property="og:title" content="정상 테스트 페이지">
+  <meta property="og:description" content="검수 엔진 확인용 정상 페이지">
+  <meta property="og:image" content="https://example.com/og.png">
+  <meta property="og:url" content="https://example.com/good/">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#content">본문 바로가기</a>
+  <header class="header">
+    <p class="logo"><a href="./">AI Web Inspector</a></p>
+    <nav aria-label="주요 메뉴">
+      <ul class="gnb">
+        <li><a href="#intro">소개</a></li>
+        <li><a href="#gallery">갤러리</a></li>
+        <li><a href="#contact">문의</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="content">
+    <h1>정상 테스트 페이지</h1>
+
+    <section id="intro" aria-labelledby="intro-title">
+      <h2 id="intro-title">소개</h2>
+      <p>이 페이지는 검수 규칙을 모두 통과하도록 작성한 페이지입니다. 자세한 내용은 <a href="sub.html">하위 페이지</a>에서 확인할 수 있습니다.</p>
+      <h3>의도된 말줄임</h3>
+      <p class="ellipsis">말줄임 처리가 의도된 긴 문장입니다. 이 문장은 영역보다 길지만 text-overflow: ellipsis 로 처리되어 잘림 의심으로 보고되면 안 됩니다.</p>
+    </section>
+
+    <section id="gallery" aria-labelledby="gallery-title">
+      <h2 id="gallery-title">갤러리 (의도된 가로 스크롤 영역)</h2>
+      <!-- 캐러셀: 내부 요소가 화면 밖으로 나가지만 overflow 컨테이너 안이므로 오탐이 없어야 한다 -->
+      <div class="carousel" tabindex="0" role="region" aria-label="이미지 목록">
+        <ul class="carousel-track">
+          <li><img src="img/photo1.svg" alt="파란색 예시 이미지" width="320" height="180"></li>
+          <li><img src="img/photo2.svg" alt="초록색 예시 이미지" width="320" height="180"></li>
+          <li><img src="img/photo1.svg" alt="두 번째 파란색 예시 이미지" width="320" height="180"></li>
+          <li><img src="img/photo2.svg" alt="두 번째 초록색 예시 이미지" width="320" height="180"></li>
+          <li><img src="img/photo1.svg" alt="세 번째 파란색 예시 이미지" width="320" height="180"></li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="contact" aria-labelledby="contact-title">
+      <h2 id="contact-title">문의</h2>
+      <form action="sub.html" method="get">
+        <div class="field">
+          <label for="name">이름</label>
+          <input type="text" id="name" name="name" autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="email">이메일</label>
+          <input type="email" id="email" name="email" autocomplete="email">
+        </div>
+        <div class="field">
+          <input type="checkbox" id="agree" name="agree">
+          <label for="agree">개인정보 수집에 동의합니다</label>
+        </div>
+        <button type="submit" class="btn">보내기</button>
+        <button type="button" class="btn btn-icon" aria-label="입력 내용 지우기">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <!-- 닫힌 모달: 숨김 상태이므로 검수 대상에서 제외되어야 한다 -->
+  <div class="modal" hidden>
+    <div class="modal-body" style="width: 2000px">숨겨진 모달 내용</div>
+  </div>
+
+  <footer class="footer">
+    <p>© AI Web Inspector 테스트 페이지</p>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
