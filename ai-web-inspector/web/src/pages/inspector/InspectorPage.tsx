@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CategoryId, InspectionListItem, Occurrence, RuleResult } from '@contract';
 import { inspectionApi } from '@/entities/inspection/api';
 import { isActive, useHistory, useInspection, useMeta } from '@/entities/inspection/model';
@@ -10,6 +10,7 @@ import { HistoryPanel } from '@/widgets/history-panel/HistoryPanel';
 import { occurrenceKey, ResultList } from '@/widgets/result-list/ResultList';
 import { ScreenshotViewer, type Highlight } from '@/widgets/screenshot-viewer/ScreenshotViewer';
 import { SummaryPanel } from '@/widgets/summary-panel/SummaryPanel';
+import { DEMO } from '@/shared/config';
 import { Card } from '@/shared/ui/Card';
 
 export function InspectorPage() {
@@ -19,6 +20,12 @@ export function InspectorPage() {
   const { inspection, error } = useInspection(selectedId, history.refresh);
   const [preset, setPreset] = useState<{ url: string; categories: CategoryId[]; profileId: string; nonce: number } | null>(null);
   const [highlight, setHighlight] = useState<Highlight | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // 데모: 처음 열면 가장 최근 검수 결과를 바로 보여 준다
+  useEffect(() => {
+    if (DEMO && selectedId === null && history.items.length > 0) setSelectedId(history.items[0].id);
+  }, [history.items]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const results = useMemo(() => inspection?.results ?? [], [inspection?.results]);
   const filter = useResultFilter(results);
@@ -39,17 +46,18 @@ export function InspectorPage() {
 
   const rerun = (item: InspectionListItem) => {
     setPreset({ url: item.url, categories: item.categories, profileId: item.profileId, nonce: Date.now() });
-    void start({ url: item.url, categories: item.categories, profileId: item.profileId }).catch((e: Error) => alert(e.message));
+    void start({ url: item.url, categories: item.categories, profileId: item.profileId }).catch((e: Error) => setNotice(e.message));
   };
 
   const remove = async (item: InspectionListItem) => {
+    if (DEMO) return setNotice('읽기 전용 데모에서는 기록을 삭제할 수 없습니다.');
     if (!confirm(`이 검수 기록을 삭제할까요?\n${item.url}`)) return;
     try {
       await inspectionApi.remove(item.id);
       if (selectedId === item.id) setSelectedId(null);
       history.refresh();
     } catch (e) {
-      alert((e as Error).message);
+      setNotice((e as Error).message);
     }
   };
 
@@ -67,6 +75,11 @@ export function InspectorPage() {
           <span className="text-xs text-slate-600">URL 기반 웹사이트 자동 검수</span>
         </div>
       </header>
+      {DEMO && (
+        <p className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900">
+          읽기 전용 데모입니다. 동봉된 테스트 페이지를 실제로 검수한 결과를 보여 주며, 새 검수는 PC에서 프로그램을 실행해야 합니다.
+        </p>
+      )}
 
       <div className="mx-auto grid max-w-[1600px] gap-4 p-4 lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside className="order-2 lg:order-1 lg:sticky lg:top-4 lg:self-start">
@@ -81,6 +94,14 @@ export function InspectorPage() {
           )}
           {meta && <InspectionForm meta={meta} current={inspection} preset={preset} onStart={start} onCancel={cancel} />}
 
+          {notice && (
+            <p role="alert" className="flex items-start gap-3 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <span className="flex-1">{notice}</span>
+              <button type="button" onClick={() => setNotice(null)} className="font-semibold underline">
+                닫기
+              </button>
+            </p>
+          )}
           {error && (
             <p role="alert" className="rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
               {error}

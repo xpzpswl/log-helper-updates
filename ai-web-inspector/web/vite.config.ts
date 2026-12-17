@@ -3,7 +3,9 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  base: mode === 'demo' ? './' : '/',
+  build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist' },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -18,4 +20,4 @@ export default defineConfig({
     proxy: { '/api': 'http://127.0.0.1:4000' },
     fs: { allow: ['..'] },
   },
-});
+}));

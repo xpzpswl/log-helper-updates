@@ -19,14 +19,14 @@ function OccurrenceItem({ o, index, result, onLocate, active }: { o: Occurrence;
   const canLocate = !!o.rects && Object.keys(o.rects).length > 0;
   return (
     <li className={cx('rounded border px-3 py-2', active ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white')}>
-      <div className="flex flex-wrap items-start gap-2">
-        <span className="mt-0.5 text-xs font-semibold text-slate-500 tabular-nums">{index + 1}</span>
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-start">
+        <span className="mt-0.5 hidden text-xs font-semibold text-slate-500 tabular-nums sm:inline">{index + 1}</span>
         <div className="min-w-0 flex-1 space-y-1">
           {o.message && <p className="text-sm text-slate-900">{o.message}</p>}
           <dl className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-slate-600">
             {o.line !== undefined && (
               <div className="flex gap-1">
-                <dt className="font-semibold">원본 줄</dt>
+                <dt className="shrink-0 font-semibold whitespace-nowrap">원본 줄</dt>
                 <dd className="tabular-nums">
                   {o.line}
                   {o.column !== undefined && `:${o.column}`}
@@ -35,13 +35,13 @@ function OccurrenceItem({ o, index, result, onLocate, active }: { o: Occurrence;
             )}
             {o.viewports && o.viewports.length > 0 && (
               <div className="flex gap-1">
-                <dt className="font-semibold">해상도</dt>
+                <dt className="shrink-0 font-semibold whitespace-nowrap">해상도</dt>
                 <dd>{o.viewports.map((v) => `${v}px`).join(', ')}</dd>
               </div>
             )}
             {o.selector && (
               <div className="flex min-w-0 gap-1">
-                <dt className="font-semibold">Selector</dt>
+                <dt className="shrink-0 font-semibold whitespace-nowrap">Selector</dt>
                 <dd className="font-mono break-all text-slate-800">{o.selector}</dd>
               </div>
             )}
@@ -60,7 +60,7 @@ function OccurrenceItem({ o, index, result, onLocate, active }: { o: Occurrence;
             type="button"
             onClick={() => onLocate(o, result)}
             aria-pressed={active}
-            className="h-7 shrink-0 rounded border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+            className="h-8 shrink-0 self-start rounded border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
           >
             화면에서 위치 보기
           </button>
@@ -83,11 +83,14 @@ function ResultItem({ result, onLocate, locatedKey }: { result: RuleResult } & O
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls={panelId}
-          className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50"
+          className="flex w-full items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 text-left hover:bg-slate-50"
         >
           <StatusBadge status={r.status} />
-          <span className="w-24 shrink-0 text-xs text-slate-600">{categoryLabel(r.category)}</span>
-          <span className="min-w-0 flex-1 text-sm font-medium text-slate-900">{r.name}</span>
+          <span className="hidden w-24 shrink-0 text-xs text-slate-600 sm:block">{categoryLabel(r.category)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-slate-900">{r.name}</span>
+            <span className="block text-xs text-slate-600 sm:hidden">{categoryLabel(r.category)}</span>
+          </span>
           {r.occurrenceCount > 0 && <span className="shrink-0 rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-700">{r.occurrenceCount}건</span>}
           <span aria-hidden="true" className={cx('shrink-0 text-slate-500 transition-transform', open && 'rotate-90')}>
             ▸
@@ -96,7 +99,7 @@ function ResultItem({ result, onLocate, locatedKey }: { result: RuleResult } & O
       </h3>
       {open && (
         <div id={panelId} className="space-y-3 bg-slate-50 px-4 pt-2 pb-4">
-          <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1 text-xs">
+          <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
             <dt className="font-semibold text-slate-600">규칙 ID</dt>
             <dd className="font-mono text-slate-800">{r.ruleId}</dd>
             <dt className="font-semibold text-slate-600">판정 근거</dt>

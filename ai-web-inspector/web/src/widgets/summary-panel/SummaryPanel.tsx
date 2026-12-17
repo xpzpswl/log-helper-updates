@@ -14,7 +14,7 @@ function Stat({ label, value, status, onClick }: { label: string; value: string 
       <span className={cx('mt-1 block text-2xl font-semibold tabular-nums', status ? STATUS_STYLE[status].text : 'text-slate-900')}>{value}</span>
     </>
   );
-  const cls = 'min-w-24 flex-1 rounded border border-slate-200 bg-white px-3 py-2.5 text-left';
+  const cls = 'min-w-0 rounded border border-slate-200 bg-white px-3 py-2.5 text-left';
   return onClick ? (
     <button type="button" onClick={onClick} className={cx(cls, 'hover:border-slate-400')} title={`${label} 항목만 보기`}>
       {body}
@@ -32,13 +32,13 @@ export function SummaryPanel({ inspection, onPickStatus }: { inspection: Inspect
 
   return (
     <Card title="검수 요약" actions={<ExportButtons id={inspection.id} />}>
-      <div className="flex flex-wrap gap-3 p-4">
-        <div className="flex w-36 flex-col items-center justify-center rounded border border-slate-200 px-3 py-3">
+      <div className="flex flex-col gap-3 p-4 sm:flex-row">
+        <div className="flex shrink-0 flex-row items-baseline justify-center gap-2 rounded border border-slate-200 px-3 py-3 sm:w-36 sm:flex-col sm:items-center">
           <span className="text-xs font-medium text-slate-600">종합 검수 점수</span>
           <span className={cx('text-4xl font-semibold tabular-nums', scoreTone)}>{s.score ?? '-'}</span>
           <span className="text-xs text-slate-600">/ 100</span>
         </div>
-        <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 min-[480px]:grid-cols-3 xl:grid-cols-7">
           <Stat label="전체 항목" value={s.total} />
           <Stat label="오류" value={s.error} status="error" onClick={() => onPickStatus('error')} />
           <Stat label="주의" value={s.warning} status="warning" onClick={() => onPickStatus('warning')} />
@@ -49,7 +49,7 @@ export function SummaryPanel({ inspection, onPickStatus }: { inspection: Inspect
         </div>
       </div>
 
-      <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 border-t border-slate-200 px-4 py-3 text-xs">
+      <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[7rem_minmax(0,1fr)] gap-y-1 border-t border-slate-200 px-4 py-3 text-xs">
         <dt className="font-semibold text-slate-600">최종 URL</dt>
         <dd className="break-all text-slate-900">
           {page.finalUrl} <span className="text-slate-600">(HTTP {page.httpStatus ?? '-'})</span>

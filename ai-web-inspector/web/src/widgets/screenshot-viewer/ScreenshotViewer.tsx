@@ -130,7 +130,7 @@ export function ScreenshotViewer({ inspection, viewports, highlight, onClearHigh
         </div>
       )}
 
-      <div ref={frameRef} className={cx('overflow-auto bg-slate-200 p-px', enlarged ? 'h-[calc(100vh-9rem)]' : 'h-[560px]')} tabIndex={0} aria-label="스크린샷 영역 (스크롤 가능)">
+      <div ref={frameRef} className={cx('overflow-auto bg-slate-200 p-px', enlarged ? 'h-[calc(100vh-9rem)]' : 'max-h-[min(560px,75vh)]')} tabIndex={0} aria-label="스크린샷 영역 (스크롤 가능)">
         <div className="relative mx-auto origin-top-left" style={{ width: shot.width * scale, height: shot.height * scale }}>
           <img
             src={inspectionApi.screenshotUrl(inspection.id, shot.viewport)}
