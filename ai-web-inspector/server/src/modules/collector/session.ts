@@ -224,6 +224,16 @@ export class CollectorSession {
     }
     const contentType = mainResponse?.headers()['content-type'] ?? '';
     if (mainResponse && contentType && !/html|xml/i.test(contentType)) {
+      if (mainResponse.status() >= 400) {
+        // 오류 응답이 HTML 이 아니면 검수할 문서가 없다. 내용 형식보다 상태 코드가 원인을 더 잘 설명한다.
+        const body = (await mainResponse.text().catch(() => '')).trim().slice(0, 120);
+        throw new PageLoadError(
+          `페이지가 HTTP ${mainResponse.status()} 오류를 반환했습니다${body ? ` (응답 내용: ${body})` : ''}.` +
+            (mainResponse.status() === 502 || mainResponse.status() === 504
+              ? ' 중간 프록시나 게이트웨이가 대상 서버에 연결하지 못했을 수 있습니다(예: 대상 서버의 인증서 체인 문제).'
+              : ''),
+        );
+      }
       throw new PageLoadError(`HTML 문서가 아닙니다 (Content-Type: ${contentType.slice(0, 80)}).`);
     }
 

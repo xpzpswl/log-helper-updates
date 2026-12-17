@@ -312,7 +312,7 @@ const emptyLinkButton = defineRule(
     enabled: true,
     source: 'dom',
     appliesTo: '렌더링 DOM 의 a[href], button, role="button", input[type=button|submit|reset|image]',
-    exceptions: '이미지 alt, aria-label, aria-labelledby, title, SVG <title> 로 이름이 제공되면 통과합니다.',
+    exceptions: '이미지 alt, aria-label, aria-labelledby, title, SVG <title> 로 이름이 제공되면 통과합니다. aria-hidden, hidden, inert, display:none 등으로 보조기술에 노출되지 않는 요소는 제외합니다.',
     guide: {
       summary: '링크/버튼 안에 텍스트를 넣거나, 아이콘만 있는 경우 aria-label 또는 숨김 텍스트를 제공합니다.',
       before: '<a href="/cart"><i class="ico-cart"></i></a>\n<button class="btn-close"></button>',
@@ -324,10 +324,10 @@ const emptyLinkButton = defineRule(
     const { links, buttons } = ctx.snapshot.dom;
     const occurrences: Occurrence[] = [];
     for (const l of links) {
-      if (l.hrefAttr !== null && !l.name) occurrences.push(occFromRef(l, { message: '링크에 텍스트나 대체 텍스트가 없습니다.' }, 1280));
+      if (l.hrefAttr !== null && !l.name && !l.axHidden) occurrences.push(occFromRef(l, { message: '링크에 텍스트나 대체 텍스트가 없습니다.' }, 1280));
     }
     for (const b of buttons) {
-      if (!b.name) occurrences.push(occFromRef(b, { message: '버튼에 텍스트나 대체 텍스트가 없습니다.' }, 1280));
+      if (!b.name && !b.axHidden) occurrences.push(occFromRef(b, { message: '버튼에 텍스트나 대체 텍스트가 없습니다.' }, 1280));
     }
     return found(occurrences);
   },

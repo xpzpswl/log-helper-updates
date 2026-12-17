@@ -181,6 +181,13 @@ test('HTML 이 아닌 응답은 검수하지 않는다', async () => {
   assert.match(i.error!, /HTML 문서가 아닙니다/);
 });
 
+test('HTML 이 아닌 오류 응답은 상태 코드로 설명', async () => {
+  const i = await inspect(`${base}/gateway-error`);
+  assert.equal(i.status, 'failed');
+  assert.match(i.error!, /HTTP 502 오류/);
+  assert.match(i.error!, /upstream request failed/);
+});
+
 test('잘못된 입력 거절', async () => {
   await assert.rejects(service.startInspection({ url: `${base}/good/`, categories: ['nope'] }), service.RequestError);
   await assert.rejects(service.startInspection({ url: `${base}/good/`, profileId: 'nope' }), service.RequestError);

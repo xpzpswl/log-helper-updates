@@ -82,6 +82,14 @@
     return true;
   }
 
+  /** 보조기술에 노출되지 않는 요소인가(aria-hidden, hidden, inert, display:none, visibility:hidden) */
+  function isAxHidden(el) {
+    if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return true;
+    if (typeof el.checkVisibility === 'function') return !el.checkVisibility({ checkVisibilityCSS: true });
+    const cs = getComputedStyle(el);
+    return cs.display === 'none' || cs.visibility !== 'visible';
+  }
+
   /** 조상 중 가로 방향을 자르거나 스크롤하는 컨테이너(캐러셀, 스크롤 영역 등)가 있는가 */
   function hasClippingAncestorX(el) {
     let p = el.parentElement;
@@ -176,11 +184,12 @@
         hasHandler: a.hasAttribute('onclick'),
         name: accessibleName(a).slice(0, 120),
         visible: isVisible(a),
+        axHidden: isAxHidden(a),
       }),
     );
 
     const buttons = all('button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"], input[type="image"]').map(
-      (b) => Object.assign(ref(b), { name: accessibleName(b).slice(0, 120), visible: isVisible(b) }),
+      (b) => Object.assign(ref(b), { name: accessibleName(b).slice(0, 120), visible: isVisible(b), axHidden: isAxHidden(b) }),
     );
 
     return {

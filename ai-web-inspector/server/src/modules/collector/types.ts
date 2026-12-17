@@ -31,11 +31,15 @@ export interface LinkFact extends ElementRef {
   hasHandler: boolean;
   name: string;
   visible: boolean;
+  /** 보조기술에 노출되지 않음(aria-hidden, hidden, inert, display:none 등) */
+  axHidden: boolean;
 }
 
 export interface ButtonFact extends ElementRef {
   name: string;
   visible: boolean;
+  /** 보조기술에 노출되지 않음(aria-hidden, hidden, inert, display:none 등) */
+  axHidden: boolean;
 }
 
 export interface DomFacts {

@@ -38,6 +38,7 @@ export function startFixturesServer(port = 4100): Promise<http.Server> {
   app.get('/bad/server-error', (_req, res) => void res.status(500).send('Internal Server Error'));
   app.get('/bad/api/fail', (_req, res) => void res.status(500).json({ error: 'fail' }));
   app.get('/bad/img/huge.bmp', (_req, res) => void res.type('image/bmp').send((bmp ??= hugeBmp())));
+  app.get('/gateway-error', (_req, res) => void res.status(502).type('text/plain').send('upstream request failed'));
   app.get('/not-html', (_req, res) => void res.type('application/json').send('{"ok":true}'));
   app.use(express.static(config.fixturesDir, { extensions: ['html'] }));
   return new Promise((resolve) => {

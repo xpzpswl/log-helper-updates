@@ -77,7 +77,8 @@ export class EgressProxy {
     delete headers['proxy-connection'];
     delete headers['proxy-authorization'];
 
-    const viaUpstream = this.upstream !== null && addresses.length === 0;
+    // 상위 프록시가 설정되어 있으면 모든 요청을 상위 프록시로 보낸다 (정책 검사는 이미 통과)
+    const viaUpstream = this.upstream !== null;
     if (addresses.length === 0 && !viaUpstream) {
       res.writeHead(502).end();
       return;
@@ -131,7 +132,7 @@ export class EgressProxy {
     }
 
     let upstreamSocket: net.Socket;
-    if (addresses.length > 0 && !this.upstream) {
+    if (!this.upstream && addresses.length > 0) {
       upstreamSocket = net.connect({ host: addresses[0], port: Number(port) });
       upstreamSocket.once('connect', () => {
         client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
