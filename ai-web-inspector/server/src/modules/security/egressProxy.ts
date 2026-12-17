@@ -22,6 +22,8 @@ export class EgressProxy {
   private server: http.Server;
   private sockets = new Set<Duplex>();
   readonly blocked: BlockedRequest[] = [];
+  /** 상위 프록시(AWI_OUTBOUND_PROXY)가 거절한 연결. 검수 대상 사이트가 아니라 실행 환경의 제한이다. */
+  readonly environmentBlocked: BlockedRequest[] = [];
   private upstream: URL | null = config.outboundProxy ? new URL(config.outboundProxy) : null;
 
   constructor(private readonly policy: UrlPolicyCache) {
@@ -49,6 +51,12 @@ export class EgressProxy {
   async close(): Promise<void> {
     for (const s of this.sockets) s.destroy();
     await new Promise<void>((resolve) => this.server.close(() => resolve()));
+  }
+
+  private noteEnvironmentBlocked(target: string, reason: string): void {
+    if (this.environmentBlocked.length < 200 && !this.environmentBlocked.some((b) => b.target === target)) {
+      this.environmentBlocked.push({ target, reason });
+    }
   }
 
   private noteBlocked(target: string, err: unknown): void {
@@ -141,13 +149,35 @@ export class EgressProxy {
         client.pipe(upstreamSocket);
       });
     } else if (this.upstream) {
-      // 상위 프록시로 CONNECT 를 그대로 전달한다 (이름 기반 정책은 이미 통과).
+      // 상위 프록시로 CONNECT 를 전달한다 (이름 기반 정책은 이미 통과).
+      // 상위 프록시의 응답 상태를 확인해, 거절이면 '실행 환경 차단'으로 기록한다.
       upstreamSocket = net.connect({ host: this.upstream.hostname, port: Number(this.upstream.port || 80) });
       upstreamSocket.once('connect', () => {
         upstreamSocket.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`);
-        if (head.length) upstreamSocket.write(head);
-        upstreamSocket.pipe(client);
-        client.pipe(upstreamSocket);
+        let buf = Buffer.alloc(0);
+        const onData = (chunk: Buffer) => {
+          buf = Buffer.concat([buf, chunk]);
+          const end = buf.indexOf('\r\n\r\n');
+          if (end === -1) {
+            if (buf.length > 16_384) upstreamSocket.destroy();
+            return;
+          }
+          upstreamSocket.off('data', onData);
+          const statusLine = buf.subarray(0, buf.indexOf('\r\n')).toString('latin1');
+          const code = Number(/^HTTP\/\d(?:\.\d)?\s+(\d{3})/.exec(statusLine)?.[1] ?? 0);
+          if (code !== 200) {
+            this.noteEnvironmentBlocked(target, `상위 프록시가 연결을 거절했습니다 (${statusLine.slice(0, 80) || '응답 없음'})`);
+            upstreamSocket.destroy();
+            return fail(502, 'Bad Gateway');
+          }
+          client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+          const rest = buf.subarray(end + 4);
+          if (rest.length) client.write(rest);
+          if (head.length) upstreamSocket.write(head);
+          upstreamSocket.pipe(client);
+          client.pipe(upstreamSocket);
+        };
+        upstreamSocket.on('data', onData);
       });
     } else {
       return fail(502, 'Bad Gateway');

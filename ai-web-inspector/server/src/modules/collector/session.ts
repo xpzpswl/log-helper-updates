@@ -10,6 +10,7 @@ import { BASE_VIEWPORT_WIDTH, VIEWPORTS, type CategoryId, type Rect, type Screen
 import { config } from '../../config.ts';
 import { EgressProxy } from '../security/egressProxy.ts';
 import { UrlPolicyCache } from '../security/urlPolicy.ts';
+import { checkTls, describeTlsProblems, type TlsFacts } from '../security/tlsCheck.ts';
 import type {
   AxeFacts,
   AxeFinding,
@@ -76,6 +77,8 @@ export class CollectorSession {
   private context: BrowserContext | null = null;
   private page: Page | null = null;
   private proxy: EgressProxy | null = null;
+  /** 시작 URL 의 HTTPS 인증서 진단 (페이지 이동과 동시에 시작) */
+  private tlsPromise: Promise<TlsFacts | null> = Promise.resolve(null);
   private closed = false;
   private abortHandler = () => void this.close();
 
@@ -103,6 +106,11 @@ export class CollectorSession {
       return await this.collectInner(target, categories, onProgress);
     } catch (err) {
       if (signal.aborted) throw new InspectionAbortedError();
+      if (err instanceof PageLoadError) {
+        // 접속에 실패했으면 인증서 문제가 원인인지 함께 알려 준다
+        const problems = describeTlsProblems((await this.tlsPromise) ?? ({ connected: false } as TlsFacts));
+        if (problems.length > 0) throw new PageLoadError(`${err.message} 인증서 진단: ${problems.join(' ')}`);
+      }
       throw err;
     }
   }
@@ -194,6 +202,7 @@ export class CollectorSession {
 
     // --- 페이지 이동 ---
     onProgress(8, '페이지 접속');
+    if (target.protocol === 'https:') this.tlsPromise = checkTls(target, this.opts.policy).catch(() => null);
     const started = Date.now();
     let loadTimedOut = false;
     try {
@@ -303,15 +312,31 @@ export class CollectorSession {
 
     const entries = Array.from(network.values());
     const blockedTargets = new Set(this.proxy.blocked.map((b) => b.target));
+    const envBlockedTargets = new Set(this.proxy.environmentBlocked.map((b) => b.target));
     for (const e of entries) {
       try {
         const u = new URL(e.url);
-        if (blockedTargets.has(e.url) || blockedTargets.has(`${u.hostname}:${u.port || (u.protocol === 'https:' || u.protocol === 'wss:' ? 443 : 80)}`)) {
+        const hostPort = `${u.hostname}:${u.port || (u.protocol === 'https:' || u.protocol === 'wss:' ? 443 : 80)}`;
+        if (blockedTargets.has(e.url) || blockedTargets.has(hostPort)) {
           e.blockedByPolicy = true;
+        } else if (e.status === null && envBlockedTargets.has(hostPort)) {
+          e.blockedByEnvironment = true;
         }
       } catch {
         /* data: 등 */
       }
+    }
+    // 최종 주소가 다른 HTTPS 호스트면 그 호스트의 인증서를 진단한다
+    let tls = await this.tlsPromise;
+    try {
+      const finalUrl = new URL(page.url());
+      if (finalUrl.protocol === 'https:' && (!tls || tls.host !== finalUrl.hostname || tls.port !== Number(finalUrl.port || 443))) {
+        tls = await checkTls(finalUrl, this.opts.policy).catch(() => null);
+      } else if (finalUrl.protocol !== 'https:') {
+        tls = null;
+      }
+    } catch {
+      /* about:blank 등 */
     }
     const redirects = navResponses
       .filter((r) => r !== mainResponse)
@@ -337,6 +362,8 @@ export class CollectorSession {
       pageErrors,
       network: entries,
       blockedRequests: this.proxy.blocked,
+      environmentBlockedRequests: this.proxy.environmentBlocked,
+      tls,
       axe,
       linkChecks: null,
       linkCheckSkipped: 0,

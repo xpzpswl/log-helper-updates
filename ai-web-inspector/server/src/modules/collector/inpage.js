@@ -305,26 +305,54 @@
       }
     }
 
-    // 4) 작은 클릭(터치) 영역
-    const smallTargets = [];
+    // 4) 작은 클릭(터치) 영역 — WCAG 2.5.8 Target Size (Minimum)
+    const targets = [];
     for (const el of visible) {
-      if (smallTargets.length >= 40) break;
       if (!el.matches(INTERACTIVE)) continue;
+      // 다른 대화형 요소 안에 중첩된 요소는 바깥 요소와 같은 대상으로 본다
+      if (el.parentElement && el.parentElement.closest(INTERACTIVE)) continue;
       const r = el.getBoundingClientRect();
-      if (r.width >= 24 && r.height >= 24) continue;
+      targets.push({ el, r, cx: r.left + r.width / 2, cy: r.top + r.height / 2, small: r.width < 24 || r.height < 24 });
+    }
+    const circleHitsRect = (t, r) => {
+      const nx = Math.max(r.left, Math.min(t.cx, r.right));
+      const ny = Math.max(r.top, Math.min(t.cy, r.bottom));
+      return (t.cx - nx) ** 2 + (t.cy - ny) ** 2 < 12 * 12;
+    };
+    const smallTargets = [];
+    for (const t of targets) {
+      if (smallTargets.length >= 40) break;
+      if (!t.small) continue;
+      const el = t.el;
+      const r = t.r;
       // 텍스트 입력·선택 상자는 브라우저 기본 크기를 따르는 경우가 많아 너비가 충분하면 제외한다
       if (['select', 'textarea'].includes(el.localName) && r.width >= 24) continue;
       if (el.localName === 'input' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'image'].includes(el.type) && r.width >= 24) continue;
       const cs = getComputedStyle(el);
-      // 문장 안의 인라인 링크는 WCAG 2.5.8 예외
-      if (el.localName === 'a' && cs.display === 'inline') {
-        const parentText = ((el.parentElement && el.parentElement.textContent) || '').trim();
-        const own = (el.textContent || '').trim();
-        if (parentText.length > own.length) continue;
+      // 문장 안의 인라인 대상(예외: Inline). 코드 블록 안의 인라인 요소도 같은 경우로 본다
+      if (cs.display === 'inline' || cs.display === 'inline-block') {
+        if (el.closest('pre, code')) continue;
+        if (cs.display === 'inline') {
+          const parentText = ((el.parentElement && el.parentElement.textContent) || '').trim();
+          const own = (el.textContent || '').trim();
+          if (parentText.length > own.length) continue;
+        }
       }
       // label 이 연결된 체크박스/라디오는 label 이 터치 영역을 넓힌다
       if (el.localName === 'input' && el.labels && el.labels.length > 0) continue;
-      smallTargets.push(Object.assign(ref(el), { width: Math.round(r.width), height: Math.round(r.height) }));
+      // 간격 예외(Spacing): 대상 중심의 지름 24px 원이 다른 대상이나 다른 작은 대상의 원과 겹치지 않으면 통과
+      let conflict = null;
+      for (const o of targets) {
+        if (o === t) continue;
+        if (circleHitsRect(t, o.r) || (o.small && (t.cx - o.cx) ** 2 + (t.cy - o.cy) ** 2 < 24 * 24)) {
+          conflict = o;
+          break;
+        }
+      }
+      if (!conflict) continue;
+      smallTargets.push(
+        Object.assign(ref(el), { width: Math.round(r.width), height: Math.round(r.height), near: selectorOf(conflict.el) }),
+      );
     }
 
     return {

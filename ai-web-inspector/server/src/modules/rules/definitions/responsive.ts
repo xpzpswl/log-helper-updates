@@ -162,7 +162,7 @@ const smallTarget = defineRule(
     enabled: true,
     source: 'viewport',
     appliesTo: '768px 이하 해상도에서 화면에 보이는 링크, 버튼, 입력 요소',
-    exceptions: '문장 안의 인라인 링크, label 이 연결된 체크박스·라디오는 제외합니다 (WCAG 2.5.8 예외). 최소 크기는 프로필 옵션 minSize(기본 24)로 조정합니다.',
+    exceptions: 'WCAG 2.5.8 예외를 따릅니다. 문장·코드 블록 안의 인라인 대상, label 이 연결된 체크박스·라디오, 그리고 간격 예외(대상 중심의 지름 24px 원이 다른 대상이나 다른 작은 대상의 원과 겹치지 않음)는 제외합니다. 프로필 옵션 minSize 로 기준을 24보다 낮출 수 있습니다(수집 기준이 24px 이라 더 높게는 설정되지 않습니다).',
     guide: { summary: 'padding 또는 min-width/min-height 로 터치 영역을 24px 이상(권장 44px)으로 넓힙니다.', before: '.btn-close { width: 16px; height: 16px; }', after: '.btn-close { width: 16px; height: 16px; padding: 14px; box-sizing: content-box; }' },
     references: ['WCAG 2.2 2.5.8 Target Size (Minimum) (AA)', 'WCAG 2.2 2.5.5 Target Size (Enhanced) (AAA)'],
   },
@@ -173,7 +173,7 @@ const smallTarget = defineRule(
     const items = vps.flatMap((v) =>
       v.smallTargets
         .filter((t) => t.width < min || t.height < min)
-        .map((ref) => ({ viewport: v.width, ref, message: `터치 영역 ${ref.width}×${ref.height}px (최소 ${min}×${min}px 필요)` })),
+        .map((ref) => ({ viewport: v.width, ref, message: `터치 영역 ${ref.width}×${ref.height}px (최소 ${min}×${min}px 필요). 주변 대상과 간격도 부족합니다${ref.near ? `: ${ref.near}` : ''}` })),
     );
     return found(mergeAcrossViewports(items));
   },

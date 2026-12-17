@@ -128,6 +128,15 @@ test('오류 페이지: 심어 둔 문제를 카테고리별로 검출한다', a
   assert.ok(scroll.rects!['320'].width >= 1400);
   assert.ok(byId(i, 'resource/broken-image').occurrences[0].rects!['1280'], '기준 해상도 좌표가 있어야 한다');
 
+  // 작은 터치 영역: 붙어 있는 아이콘 링크·닫기 버튼은 검출, 주변에 다른 대상이 없는 작은 링크는 간격 예외로 통과
+  const tap = byId(i, 'responsive/small-tap-target').occurrences.map((o) => o.html ?? '');
+  assert.ok(tap.some((h) => h.includes('btn-close')), '붙어 있는 작은 버튼은 검출해야 한다');
+  assert.ok(!tap.some((h) => h.includes('tiny-link')), '간격이 충분한 작은 링크는 WCAG 2.5.8 간격 예외');
+
+  // 상위 프록시를 쓰지 않으므로 실행 환경 차단은 없고, HTTP 페이지라 인증서 검사는 해당 없음
+  assert.equal(byId(i, 'script/blocked-by-environment').status, 'pass');
+  assert.equal(byId(i, 'script/tls-certificate').status, 'skipped');
+
   // 내부망 주소 요청은 차단되어야 한다
   assert.ok(byId(i, 'script/blocked-by-policy').occurrences.some((o) => o.url!.includes('169.254.169.254')));
 

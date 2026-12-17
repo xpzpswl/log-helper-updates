@@ -2,7 +2,8 @@
 import type { Occurrence } from '../../../../../shared/types.ts';
 import type { NetworkEntry } from '../../collector/types.ts';
 import { defineRule, truncate } from '../helpers.ts';
-import { found, pass, type Rule } from '../types.ts';
+import { found, manual, pass, skipped, type Rule } from '../types.ts';
+import { describeTlsProblems } from '../../security/tlsCheck.ts';
 import { describeFailure, isFailed } from './resource.ts';
 
 /** 응답이 잘못된 MIME 으로 오면 브라우저가 리소스 유형을 다르게 보고하므로 확장자도 함께 본다 */
@@ -252,4 +253,75 @@ const blockedByPolicy = defineRule(
   (ctx) => found(ctx.snapshot.blockedRequests.map((b) => ({ url: b.target, message: b.reason }))),
 );
 
-export const scriptRules: Rule[] = [consoleError, consoleWarning, runtimeError, assetFailed, apiError, requestFailed, redirects, loadTimeout, blockedByPolicy];
+const blockedByEnvironment = defineRule(
+  {
+    ruleId: 'script/blocked-by-environment',
+    category: 'script',
+    name: '실행 환경에서 차단되어 확인하지 못한 요청',
+    description:
+      '검수 서버가 쓰는 상위 프록시(AWI_OUTBOUND_PROXY)가 연결을 거절해 확인하지 못한 요청입니다. 사이트 오류가 아니라 검수 환경의 제한이므로 깨진 이미지·리소스 로드 실패로 집계하지 않습니다.',
+    severity: 'info',
+    enabled: true,
+    source: 'network',
+    appliesTo: '상위 프록시가 CONNECT 를 200 이외의 응답으로 거절한 호스트로 보낸 요청',
+    exceptions: '상위 프록시를 쓰지 않으면 해당 없음(통과)으로 표시됩니다.',
+    guide: {
+      summary: '검수 환경의 네트워크 허용 목록에 해당 호스트를 추가한 뒤 다시 검수하거나, 실제 브라우저에서 직접 확인합니다.',
+    },
+    references: [],
+  },
+  (ctx) => {
+    const blocked = ctx.snapshot.environmentBlockedRequests;
+    const affected = ctx.snapshot.network.filter((e) => e.blockedByEnvironment);
+    return manual(
+      blocked.map((b) => {
+        const n = affected.filter((e) => {
+          try {
+            const u = new URL(e.url);
+            return `${u.hostname}:${u.port || 443}` === b.target;
+          } catch {
+            return false;
+          }
+        }).length;
+        return { url: b.target, message: `${b.reason}${n > 0 ? ` — 영향받은 요청 ${n}건` : ''}` };
+      }),
+      '검수 환경이 접근을 허용하지 않아 결과를 확인할 수 없습니다. 실제 사용자 환경에서는 정상일 수 있습니다.',
+    );
+  },
+);
+
+const tlsCertificate = defineRule(
+  {
+    ruleId: 'script/tls-certificate',
+    category: 'script',
+    name: 'HTTPS 인증서 설정',
+    description:
+      '검수한 페이지 주소의 인증서가 신뢰할 수 있는 체인으로 제공되는지, 도메인 이름과 일치하는지, 유효 기간 안인지 확인합니다. 중간 인증서가 빠지면 일부 브라우저에서는 열려도 앱·검색 봇·프록시·일부 기기에서 접속이 실패합니다.',
+    severity: 'error',
+    enabled: true,
+    source: 'network',
+    appliesTo: '최종 페이지 주소가 HTTPS 인 경우 그 호스트의 TLS 인증서',
+    exceptions: 'HTTP 페이지는 해당 없음입니다. 검수 환경에서 TLS 연결 자체를 하지 못하면 확인하지 못함으로 표시합니다.',
+    guide: {
+      summary: '서버에 leaf 인증서만이 아니라 중간 인증서를 포함한 전체 체인(fullchain)을 설정하고, 사용하는 모든 도메인(www 포함)을 인증서에 넣습니다.',
+      before: 'ssl_certificate /etc/letsencrypt/live/example.com/cert.pem;',
+      after: 'ssl_certificate /etc/letsencrypt/live/example.com/fullchain.pem;\n# www 도 쓰면: certbot -d example.com -d www.example.com',
+    },
+    references: ['RFC 5246 §7.4.2 Server Certificate (certificate_list)', 'RFC 6125 Service Identity'],
+  },
+  (ctx) => {
+    const tls = ctx.snapshot.tls;
+    if (!tls) return skipped('HTTPS 페이지가 아니거나 인증서를 진단하지 못했습니다.');
+    if (!tls.connected) return skipped(`인증서를 확인하지 못했습니다: ${tls.error ?? '알 수 없는 오류'}`);
+    const problems = describeTlsProblems(tls);
+    if (problems.length === 0) {
+      return pass(`${tls.host} 인증서 정상 (발급자: ${tls.issuer ?? '-'}, 만료까지 ${tls.daysLeft ?? '?'}일, ${tls.protocol ?? ''})`);
+    }
+    return found(
+      problems.map((message) => ({ url: `https://${tls.host}${tls.port === 443 ? '' : `:${tls.port}`}/`, message })),
+      `인증서: ${tls.subject ?? '-'} / 발급자: ${tls.issuer ?? '-'} / 서버가 보낸 인증서 ${tls.chainLength ?? '?'}개`,
+    );
+  },
+);
+
+export const scriptRules: Rule[] = [tlsCertificate, consoleError, consoleWarning, runtimeError, assetFailed, apiError, requestFailed, redirects, loadTimeout, blockedByPolicy, blockedByEnvironment];

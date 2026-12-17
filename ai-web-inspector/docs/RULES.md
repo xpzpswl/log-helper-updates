@@ -40,7 +40,7 @@
 | `html/invalid-attribute` | 잘못된 HTML 속성 | 주의 | 원본 HTML | data-*, aria-*, 프레임워크 전용 속성과 커스텀 엘리먼트는 검사하지 않습니다. ARIA 속성은 접근성 검수에서 다룹니다. |
 | `html/heading-order` | heading 계층 구조 | 주의 | 렌더링 DOM | 하위 단계에서 상위 단계로 돌아가는 것(h4 → h2)은 정상입니다. hidden 속성이 있는 제목은 제외합니다. |
 | `html/deprecated-tag` | deprecated 태그 사용 | 주의 | 원본 HTML | - |
-| `html/empty-link-button` | 빈 링크 및 빈 버튼 | 오류 | 렌더링 DOM | 이미지 alt, aria-label, aria-labelledby, title, SVG <title> 로 이름이 제공되면 통과합니다. |
+| `html/empty-link-button` | 빈 링크 및 빈 버튼 | 오류 | 렌더링 DOM | 이미지 alt, aria-label, aria-labelledby, title, SVG <title> 로 이름이 제공되면 통과합니다. aria-hidden, hidden, inert, display:none 등으로 보조기술에 노출되지 않는 요소는 제외합니다. |
 | `html/semantic` | 시맨틱 마크업 | 주의 | 원본 HTML | role 과 tabindex 를 함께 지정한 요소는 제외합니다. addEventListener 로 등록한 이벤트는 정적으로 확인할 수 없어 검사 대상이 아닙니다. |
 
 ### 웹 접근성 (`a11y`)
@@ -74,12 +74,13 @@
 | `responsive/offscreen-element` | 화면 영역을 벗어난 요소 | 주의 | 해상도별 렌더링 | 완전히 화면 밖에 있는 요소(오프캔버스 메뉴, 숨김 텍스트), overflow 컨테이너 내부 요소(캐러셀)는 제외합니다. |
 | `responsive/clipped-content` | 콘텐츠 잘림 의심 | 주의 | 해상도별 렌더링 | text-overflow: ellipsis, line-clamp 로 의도한 말줄임과 스크롤 영역(auto/scroll)은 제외합니다. 4px 이하의 차이는 무시합니다. 의도된 디자인일 수 있어 "수동 확인"으로 표시합니다. |
 | `responsive/overlap` | 요소 간 겹침 의심 | 주의 | 해상도별 렌더링 | 부모-자식 관계, 고정(fixed/sticky) 요소, label 과 입력 요소의 겹침은 제외합니다. 배지·오버레이처럼 의도된 겹침일 수 있어 "수동 확인"으로 표시합니다. |
-| `responsive/small-tap-target` | 지나치게 작은 클릭 영역 | 주의 | 해상도별 렌더링 | 문장 안의 인라인 링크, label 이 연결된 체크박스·라디오는 제외합니다 (WCAG 2.5.8 예외). 최소 크기는 프로필 옵션 minSize(기본 24)로 조정합니다. |
+| `responsive/small-tap-target` | 지나치게 작은 클릭 영역 | 주의 | 해상도별 렌더링 | WCAG 2.5.8 예외를 따릅니다. 문장·코드 블록 안의 인라인 대상, label 이 연결된 체크박스·라디오, 그리고 간격 예외(대상 중심의 지름 24px 원이 다른 대상이나 다른 작은 대상의 원과 겹치지 않음)는 제외합니다. 프로필 옵션 minSize 로 기준을 24보다 낮출 수 있습니다(수집 기준이 24px 이라 더 높게는 설정되지 않습니다). |
 
 ### JS·네트워크 (`script`)
 
 | ruleId | 이름 | 기본 등급 | 판정 근거 | 예외 조건 |
 | --- | --- | --- | --- | --- |
+| `script/tls-certificate` | HTTPS 인증서 설정 | 오류 | 네트워크/콘솔 | HTTP 페이지는 해당 없음입니다. 검수 환경에서 TLS 연결 자체를 하지 못하면 확인하지 못함으로 표시합니다. |
 | `script/console-error` | 브라우저 콘솔 오류 | 오류 | 네트워크/콘솔 | "Failed to load resource" 메시지는 네트워크 항목과 중복되므로 제외합니다. |
 | `script/console-warning` | 브라우저 콘솔 경고 | 권장 | 네트워크/콘솔 | - |
 | `script/runtime-error` | JavaScript 런타임 오류 | 오류 | 네트워크/콘솔 | - |
@@ -89,6 +90,7 @@
 | `script/redirects` | 리다이렉트 정보 | 권장 | 네트워크/콘솔 | 리다이렉트 1회는 정보로만 표시합니다. 3회 이상이면 주의로 표시합니다. |
 | `script/load-timeout` | 페이지 로딩 타임아웃 | 오류 | 네트워크/콘솔 | 타임아웃이 발생해도 받은 범위까지는 검수를 계속 진행합니다. |
 | `script/blocked-by-policy` | 검수 보안 정책으로 차단된 요청 | 권장 | 네트워크/콘솔 | - |
+| `script/blocked-by-environment` | 실행 환경에서 차단되어 확인하지 못한 요청 | 권장 | 네트워크/콘솔 | 상위 프록시를 쓰지 않으면 해당 없음(통과)으로 표시됩니다. 결과는 "수동 확인"으로 나오며 점수에 반영되지 않습니다. |
 
 ### SEO·메타 (`seo`)
 
@@ -102,7 +104,7 @@
 | `seo/favicon` | favicon 설정 | 권장 | 렌더링 DOM | <link rel="icon"> 이 없어도 /favicon.ico 가 정상 응답하면 통과합니다. |
 | `seo/h1` | h1 제목 구조 | 주의 | 렌더링 DOM | <h1> 이 여러 개인 경우는 HTML 표준상 허용되므로 권장사항으로 표시합니다. 단계 건너뜀은 HTML 구조의 "heading 계층 구조" 항목에서 검사합니다. |
 
-총 45개 규칙 (axe-core 어댑터 1개는 axe 규칙 최대 100개를 개별 결과로 펼침)
+총 47개 규칙 (axe-core 어댑터 1개는 axe 규칙 최대 100개를 개별 결과로 펼침)
 
 > 이 표는 `server/src/modules/rules/definitions/*.ts` 의 메타데이터에서 생성했습니다. 화면에서도 `GET /api/meta` 로 같은 정보를 확인할 수 있습니다.
 

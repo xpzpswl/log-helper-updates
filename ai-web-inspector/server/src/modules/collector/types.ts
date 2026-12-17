@@ -1,3 +1,4 @@
+import type { TlsFacts } from '../security/tlsCheck.ts';
 import type { PageInfo, Rect, ScreenshotInfo } from '../../../../shared/types.ts';
 import type { SafeFetchResult } from '../security/safeFetch.ts';
 import type { BlockedRequest } from '../security/egressProxy.ts';
@@ -66,7 +67,8 @@ export interface ViewportFacts {
   offscreen: (ElementRef & { overflowRight: number; overflowLeft: number })[];
   clipped: (ElementRef & { hiddenX: number; hiddenY: number })[];
   overlaps: { a: ElementRef; b: ElementRef }[];
-  smallTargets: (ElementRef & { width: number; height: number })[];
+  /** near: 간격 예외를 만족하지 못하게 만든 가장 가까운 다른 대상의 selector */
+  smallTargets: (ElementRef & { width: number; height: number; near?: string })[];
 }
 
 export interface ConsoleEntry {
@@ -95,6 +97,8 @@ export interface NetworkEntry {
   isNavigation: boolean;
   /** 검수 서버의 SSRF 정책으로 차단된 요청 */
   blockedByPolicy?: boolean;
+  /** 실행 환경(상위 프록시)이 거절해 확인할 수 없었던 요청 */
+  blockedByEnvironment?: boolean;
   /** 리다이렉트 응답이면 이동 대상 */
   redirectedTo?: string;
 }
@@ -142,6 +146,10 @@ export interface PageSnapshot {
   pageErrors: PageErrorEntry[];
   network: NetworkEntry[];
   blockedRequests: BlockedRequest[];
+  /** 실행 환경(상위 프록시)이 거절한 연결 */
+  environmentBlockedRequests: BlockedRequest[];
+  /** 최종 페이지 주소의 HTTPS 인증서 진단 (HTTP 페이지면 null) */
+  tls: TlsFacts | null;
   /** 접근성 검수를 선택하지 않았거나 실행 실패 시 null */
   axe: AxeFacts | null;
   /** 링크 검사를 하지 않았으면 null */

@@ -19,7 +19,7 @@ function networkByUrl(ctx: RuleContext): Map<string, NetworkEntry> {
 }
 
 const isIgnorableFailure = (e: NetworkEntry) => e.failure !== undefined && /ERR_ABORTED/.test(e.failure);
-const isFailed = (e: NetworkEntry) => !e.blockedByPolicy && ((e.status !== null && e.status >= 400) || (e.failure !== undefined && !isIgnorableFailure(e)));
+const isFailed = (e: NetworkEntry) => !e.blockedByPolicy && !e.blockedByEnvironment && ((e.status !== null && e.status >= 400) || (e.failure !== undefined && !isIgnorableFailure(e)));
 const describe = (e: NetworkEntry) => (e.status !== null && e.status >= 400 ? `HTTP ${e.status}` : (e.failure ?? '실패'));
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)}KB`;
 
@@ -51,7 +51,7 @@ const brokenImage = defineRule(
         continue;
       }
       const entry = img.currentSrc ? net.get(img.currentSrc) : undefined;
-      if (entry?.blockedByPolicy) continue; // '검수 보안 정책으로 차단된 요청' 항목에서 보고
+      if (entry?.blockedByPolicy || entry?.blockedByEnvironment) continue; // 차단 요청은 각각 별도 항목에서 보고
       if (entry && isFailed(entry)) {
         occurrences.push(occFromRef(img, { url: img.currentSrc, message: `이미지를 불러오지 못했습니다 (${describe(entry)}).` }, BASE));
       } else if (img.complete && img.naturalWidth === 0 && img.currentSrc && !img.currentSrc.startsWith('data:image/svg')) {
