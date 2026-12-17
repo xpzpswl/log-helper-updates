@@ -3,9 +3,10 @@
  * 브라우저/parse5 는 잘못된 마크업을 자동 보정하므로, 닫히지 않은 태그·잘못된 중첩·중복 속성은
  * 보정 전의 토큰 스트림(HTMLHint 의 HTMLParser)으로 확인해야 한다.
  */
-import htmlhint from 'htmlhint';
+import * as htmlhintModule from 'htmlhint';
 
-const { HTMLParser } = htmlhint;
+// htmlhint 는 CommonJS 패키지라 ESM/CJS 실행 환경에 따라 default 유무가 다르다
+const { HTMLParser } = ((htmlhintModule as any).default ?? htmlhintModule) as typeof import('htmlhint').default;
 
 export interface SourceIssue {
   line: number;

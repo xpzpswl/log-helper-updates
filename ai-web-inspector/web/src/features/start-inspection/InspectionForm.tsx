@@ -16,7 +16,7 @@ interface Props {
 export function InspectionForm({ meta, current, preset, onStart, onCancel }: Props) {
   const [url, setUrl] = useState('');
   const [categories, setCategories] = useState<CategoryId[]>(meta.categories.map((c) => c.id));
-  const [profileId, setProfileId] = useState(meta.profiles[0]?.id ?? 'general');
+  const [profileId, setProfileId] = useState(meta.profiles.some((p) => p.id === 'general') ? 'general' : (meta.profiles[0]?.id ?? 'general'));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

@@ -38,7 +38,9 @@ function loadAll(): Map<string, ProfileConfig> {
 const profiles = loadAll();
 
 export function listProfiles(): ProfileInfo[] {
-  return Array.from(profiles.values()).map(({ id, name, description }) => ({ id, name, description: description ?? '' }));
+  return Array.from(profiles.values())
+    .sort((a, b) => (a.id === DEFAULT_PROFILE_ID ? -1 : b.id === DEFAULT_PROFILE_ID ? 1 : a.name.localeCompare(b.name, 'ko')))
+    .map(({ id, name, description }) => ({ id, name, description: description ?? '' }));
 }
 
 export function hasProfile(id: string): boolean {

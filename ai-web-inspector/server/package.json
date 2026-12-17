@@ -4,11 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "tsx src/index.ts",
+    "dev": "tsx watch --no-warnings=ExperimentalWarning src/index.ts",
+    "start": "tsx --no-warnings=ExperimentalWarning src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test --test-concurrency=1 test/*.test.ts",
-    "fixtures": "tsx src/fixtures-server.ts"
+    "test": "tsx --no-warnings=ExperimentalWarning --test --test-concurrency=1 test/*.test.ts",
+    "fixtures": "tsx --no-warnings=ExperimentalWarning src/fixtures-server.ts",
+    "dev:fixtures": "tsx watch --no-warnings=ExperimentalWarning src/dev-fixtures.ts",
+    "start:fixtures": "tsx --no-warnings=ExperimentalWarning src/dev-fixtures.ts"
   },
   "dependencies": {
     "axe-core": "^4.14.1",

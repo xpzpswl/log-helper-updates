@@ -12,12 +12,14 @@
   ],
   "scripts": {
     "dev": "concurrently -n server,web -c blue,green \"npm run dev -w server\" \"npm run dev -w web\"",
+    "dev:fixtures": "concurrently -n server,web -c blue,green \"npm run dev:fixtures -w server\" \"npm run dev -w web\"",
     "build": "npm run build -w web",
     "start": "npm run start -w server",
+    "start:fixtures": "npm run start:fixtures -w server",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
     "test": "npm run test -w server",
     "fixtures": "npm run fixtures -w server",
-    "browser:install": "playwright install chromium"
+    "check": "npm run typecheck && npm run build && npm test"
   },
   "devDependencies": {
     "concurrently": "^9.2.5"
